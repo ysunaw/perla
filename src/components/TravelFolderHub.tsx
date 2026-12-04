@@ -191,26 +191,29 @@ export function TravelFolderHub() {
     <div className="min-h-screen bg-paper perla-dotgrid bg-soft-mesh text-plum">
       {/* Soft Airy Masthead */}
       <header className="sticky top-0 z-30 border-b border-lilac-200/90 bg-paper-cream/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-          <div className="flex items-center gap-3">
-            <PerlaLogo size={42} />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-logo text-[32px] font-normal lowercase leading-none tracking-[-0.02em] text-plum">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-4 sm:px-8 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <PerlaLogo
+              size={40}
+              className="h-8 w-8 shrink-0 sm:h-[42px] sm:w-[42px]"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <span className="font-logo text-[26px] font-normal lowercase leading-none tracking-[-0.02em] text-plum sm:text-[32px]">
                   perla
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-lilac-300/80 bg-lilac-100 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-plum-700">
+                <span className="hidden items-center gap-1 rounded-full border border-lilac-300/80 bg-lilac-100 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-plum-700 sm:inline-flex">
                   <FolderHeart className="h-3 w-3 text-lavender" />
                   Travel Journal
                 </span>
               </div>
-              <p className="text-[11px] tracking-wide text-plum-600">
+              <p className="hidden text-[11px] tracking-wide text-plum-600 sm:block">
                 the world is your oyster
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             <div className="hidden items-center gap-2 md:flex">
               <span className="rounded-full border border-lilac-200 bg-white px-3 py-1 font-mono text-[11px] text-plum-700">
                 {projects.length} {projects.length === 1 ? "plan" : "plans"}
@@ -223,12 +226,15 @@ export function TravelFolderHub() {
             <button
               type="button"
               onClick={() => setGeminiModalOpen(true)}
+              aria-label={
+                geminiConnected ? "Gemini Live" : "Connect Google Gemini"
+              }
               title={
                 geminiConnected
                   ? "Connected to Google Gemini (gemini-4-hydrogen)"
                   : "Connect your Google Gemini API key"
               }
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-soft-sm transition ${
+              className={`inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border text-xs font-semibold shadow-soft-sm transition sm:h-auto sm:w-auto sm:px-3 sm:py-2 ${
                 geminiConnected
                   ? "border-lavender/35 bg-pearl-mist text-plum hover:brightness-95"
                   : "border-lilac-200 bg-white text-plum-700 hover:border-lavender hover:bg-lilac-50"
@@ -243,17 +249,18 @@ export function TravelFolderHub() {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
+              aria-label={user ? `Account (${user.displayName})` : "Sign In"}
               title={
                 user
                   ? `Signed in as ${user.email} — manage saved places & account`
                   : "Sign in or create an account to save folders & custom places"
               }
-              className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-3 py-2 text-xs font-semibold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50"
+              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-lilac-300 bg-white text-xs font-semibold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 sm:h-auto sm:w-auto sm:px-3 sm:py-2"
             >
               {user ? (
                 <>
                   <User className="h-3.5 w-3.5 text-lavender" />
-                  <span className="max-w-[96px] truncate">
+                  <span className="hidden max-w-[96px] truncate sm:inline">
                     {user.displayName}
                   </span>
                 </>
@@ -268,8 +275,9 @@ export function TravelFolderHub() {
             <button
               type="button"
               onClick={() => setShowIntro(true)}
+              aria-label="Open guide"
               title="Open launch intro & project walkthrough"
-              className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white px-3 py-2 text-xs font-semibold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50"
+              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-lilac-200 bg-white text-xs font-semibold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 sm:h-auto sm:w-auto sm:px-3 sm:py-2"
             >
               <HelpCircle className="h-3.5 w-3.5 text-lavender" />
               <span className="hidden sm:inline">Guide</span>
@@ -278,7 +286,9 @@ export function TravelFolderHub() {
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-3.5 py-2 text-xs font-bold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-100"
+              aria-label="Share trip folders"
+              title="Share & collaborate on trip folders"
+              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-lilac-300 bg-white text-xs font-bold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-100 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
             >
               <Cloud className="h-3.5 w-3.5 text-lavender" />
               <span className="hidden sm:inline">Share</span>
@@ -288,14 +298,16 @@ export function TravelFolderHub() {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className={`inline-flex items-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-bold text-white shadow-soft-sm transition hover:-translate-y-0.5 hover:brightness-105 ${
+                aria-label="New Travel Plan"
+                title="New Travel Plan"
+                className={`inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full bg-iris-grad text-xs font-bold text-white shadow-soft-sm transition hover:-translate-y-0.5 hover:brightness-105 sm:h-auto sm:w-auto sm:px-4 sm:py-2 ${
                   tourStep === 1
                     ? "ring-4 ring-lavender/35 ring-offset-2"
                     : ""
                 }`}
               >
                 <Plus className="h-4 w-4" />
-                <span>New Travel Plan</span>
+                <span className="hidden sm:inline">New Travel Plan</span>
               </button>
 
               {/* Step 1 Anchored Walkthrough Tooltip */}

@@ -37,30 +37,31 @@ export function LaunchIntroPage({
   return (
     <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden bg-paper perla-dotgrid bg-soft-mesh text-plum">
       {/* Minimalist Masthead */}
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5 sm:px-10">
-        <div className="flex items-center gap-2.5">
-          <PerlaLogo size={38} />
-          <span className="font-logo text-[30px] font-normal lowercase leading-none tracking-[-0.02em] text-plum">
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-3.5 sm:px-10 sm:py-5">
+        <div className="flex items-center gap-2 sm:gap-2.5">
+          <PerlaLogo size={38} className="h-8 w-8 sm:h-[38px] sm:w-[38px]" />
+          <span className="font-logo text-[26px] font-normal lowercase leading-none tracking-[-0.02em] text-plum sm:text-[30px]">
             perla
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           {onOpenAuth && (
             <button
               type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50"
+              aria-label={userDisplayName ? userDisplayName : "Sign In"}
+              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-lilac-200 bg-white/90 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
             >
               {userDisplayName ? (
                 <>
                   <User className="h-3.5 w-3.5 text-lavender" />
-                  <span>{userDisplayName}</span>
+                  <span className="hidden sm:inline">{userDisplayName}</span>
                 </>
               ) : (
                 <>
                   <LogIn className="h-3.5 w-3.5 text-lavender" />
-                  <span>Sign In</span>
+                  <span className="hidden sm:inline">Sign In</span>
                 </>
               )}
             </button>
@@ -69,10 +70,13 @@ export function LaunchIntroPage({
           <button
             type="button"
             onClick={onEnterJournal}
-            className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white/90 px-4 py-2 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50"
+            className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white/90 px-3 py-1.5 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50 sm:px-4 sm:py-2"
           >
             <FolderHeart className="h-3.5 w-3.5 text-lavender" />
-            <span>Open Journal ({projectCount})</span>
+            <span className="sm:hidden">Journal ({projectCount})</span>
+            <span className="hidden sm:inline">
+              Open Journal ({projectCount})
+            </span>
           </button>
         </div>
       </header>

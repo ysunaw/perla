@@ -464,17 +464,18 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
         <div className={`perla-y2k-gloss h-2 w-full shrink-0 ${accentStyle.bg}`} />
 
         {/* Soft Lavender Breadcrumb + Project Switcher + Online Share */}
-        <div className="flex items-center justify-between gap-2 border-b border-lilac-200/80 bg-paper-cream/90 px-3 py-2 backdrop-blur-sm sm:px-4">
+        <div className="flex items-center justify-between gap-1.5 border-b border-lilac-200/80 bg-paper-cream/90 px-3 py-2 backdrop-blur-sm sm:gap-2 sm:px-4">
           <Link
             href="/"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-lilac-300/80 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:text-lavender-700 sm:px-3"
+            aria-label="Back to Travel folders"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-300/80 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:text-lavender-700 sm:gap-1.5 sm:px-3"
           >
             <ArrowLeft className="h-3 w-3" />
-            <FolderHeart className="h-3 w-3 text-lavender" />
+            <FolderHeart className="hidden h-3 w-3 text-lavender sm:inline" />
             <span>Travel</span>
           </Link>
 
-          <div className="flex min-w-0 items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
             <select
               aria-label="Switch travel project"
               value={activeProject.id}
@@ -483,7 +484,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
                 setFocusTarget(null);
                 router.push(`/travel?id=${e.target.value}`);
               }}
-              className="max-w-[125px] truncate rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-semibold text-plum focus:border-lavender focus:outline-none sm:max-w-[148px] sm:px-2.5"
+              className="max-w-[116px] truncate rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-semibold text-plum focus:border-lavender focus:outline-none sm:max-w-[148px] sm:px-2.5"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
