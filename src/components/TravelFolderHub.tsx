@@ -337,7 +337,7 @@ export function TravelFolderHub() {
               className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-lilac-200 bg-white px-3 py-2 text-[11px] font-medium text-plum-600 transition hover:border-lilac-300 hover:bg-lilac-100 hover:text-plum"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Reset Starter Folders
+              Reset Demo Trips
             </button>
           </div>
         </section>
@@ -419,7 +419,7 @@ export function TravelFolderHub() {
                     className={`flex items-start justify-between gap-3 border-b px-5 py-4 ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
                   >
                     <div className="min-w-0">
-                      <h2 className="font-display text-[24px] font-semibold leading-tight tracking-tight">
+                      <h2 className="font-display text-[26px] font-normal leading-tight tracking-tight">
                         {project.name}
                       </h2>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -523,12 +523,12 @@ export function TravelFolderHub() {
               <Plus className="h-6 w-6" />
             </span>
             <div>
-              <p className="font-display text-lg font-medium text-plum">
-                Start a New Travel Plan
+              <p className="font-display text-xl font-normal text-plum">
+                Start a New Trip
               </p>
               <p className="mt-1 max-w-xs text-xs leading-relaxed text-plum-600">
-                Name your trip, add dates &amp; neighborhoods, write a gentle
-                brief, and open a fresh PERLA map workspace.
+                Name your trip, set dates &amp; neighborhoods, and open your
+                interactive perla map.
               </p>
             </div>
           </button>

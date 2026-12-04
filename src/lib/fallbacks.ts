@@ -1180,7 +1180,7 @@ export function fallbackTravelAgent(
       dest
     );
     return {
-      reply: `Shucked **${extracted.name}** in ${extracted.neighborhood} (${extracted.category}) and dropped it straight onto your Pearl Map!`,
+      reply: `Saved **${extracted.name}** in ${extracted.neighborhood} (${extracted.category}) and pinned it straight onto your map!`,
       intent: "add_spots" as const,
       suggestedPearls: [extracted],
       detectedHotel: null,

@@ -282,7 +282,7 @@ export function PearlsTab({
             className="flex items-center gap-1.5 text-xs font-semibold text-plum"
           >
             <Sparkles className="h-3.5 w-3.5 text-lavender" />
-            Shuck a Spot
+            Add a Spot
           </label>
           <span className="text-[11px] text-plum-400">
             Maps link, caption, or note
@@ -328,12 +328,12 @@ export function PearlsTab({
             {isShucking ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Shucking spot…
+                Pinning spot…
               </>
             ) : (
               <>
                 <MapPin className="h-3.5 w-3.5" />
-                Shuck into Pearl
+                Save as Pearl
               </>
             )}
           </button>
@@ -395,14 +395,14 @@ export function PearlsTab({
       {/* Pearl Cards */}
       {filteredPearls.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-lilac-300 bg-white/75 p-6 text-center">
-          <p className="font-display text-base font-medium text-plum">
+          <p className="font-display text-lg font-normal text-plum">
             {pearls.length === 0
-              ? "Your shell is ready for its first pearl"
+              ? "Ready for your first spot"
               : "No matching pearls found."}
           </p>
           <p className="mt-1 text-xs text-plum-600">
             {pearls.length === 0
-              ? `Paste any link, caption, or note above to start pinning ${projectBrief.destination}.`
+              ? `Paste a Google Maps link, IG/TikTok caption, or quick note above to start mapping ${projectBrief.destination}.`
               : "Try clearing your search filter."}
           </p>
         </div>

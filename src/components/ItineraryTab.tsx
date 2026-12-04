@@ -547,12 +547,12 @@ export function ItineraryTab({
             {isGenerating ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Weaving route…
+                Building itinerary…
               </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4" />
-                {itinerary ? "Re-Weave Itinerary" : "Weave Itinerary"}
+                {itinerary ? "Rebuild Itinerary" : "Build Itinerary"}
               </>
             )}
           </button>
@@ -561,7 +561,7 @@ export function ItineraryTab({
             type="button"
             onClick={fetchTimelyEvents}
             disabled={isResearchingEvents}
-            title="Research timely events & exhibitions for your trip dates"
+            title="Find timely events & exhibitions happening during your trip dates"
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 disabled:opacity-50"
           >
             {isResearchingEvents ? (
@@ -574,17 +574,17 @@ export function ItineraryTab({
         </div>
       </div>
 
-      {/* Pull & Drop Pearl Tray — Drag Pearls into any Day or Click + Add */}
+      {/* Add & Reorder Spots Tray — Drag Pearls into any Day or Click + Add */}
       {pearls.length > 0 && (
         <div className="rounded-2xl border border-lilac-200 bg-paper-cream p-3.5 shadow-soft-sm">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div>
-              <h3 className="flex items-center gap-1.5 font-display text-xs font-semibold text-plum">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-plum">
                 <GripVertical className="h-3.5 w-3.5 text-lavender" />
-                Pull &amp; Drop Pearls into Days
+                Add &amp; Reorder Spots
               </h3>
-              <p className="font-hand text-[13px] leading-none text-plum-600">
-                drag any pearl onto a day below, or tap + to drop it in~
+              <p className="mt-0.5 text-[11px] text-plum-600">
+                Drag any pearl onto a day below, or tap + to add it.
               </p>
             </div>
             <div className="flex items-center gap-1.5">

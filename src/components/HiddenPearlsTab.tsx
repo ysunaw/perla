@@ -147,15 +147,17 @@ export function HiddenPearlsTab({
           </div>
         ) : (
           <div>
-            <h2 className="font-display text-xl font-medium leading-snug text-plum">
-              Hidden Pearls Along the Way
+            <h2 className="font-display text-2xl font-normal leading-snug text-plum">
+              Discover Gems Along Your Way
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-plum-700">
-              PERLA traces your walking &amp; transit paths across{" "}
+              <span className="font-semibold lowercase text-plum">perla</span>{" "}
+              looks at your saved spots and hotel in{" "}
               <span className="font-semibold text-plum">
                 {projectBrief.destination}
               </span>{" "}
-              and naturally lists lovely detours sitting right along the way.
+              to recommend great cafés, galleries, and detours right along your
+              route.
             </p>
 
             <button
@@ -167,19 +169,19 @@ export function HiddenPearlsTab({
               {isLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Tracing spots along your path…
+                  Finding spots along your route…
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4" />
-                  Discover Spots Along the Way
+                  Find Spots Along Your Way
                 </>
               )}
             </button>
 
             {pearls.length === 0 && (
               <p className="mt-2 text-center text-[11px] text-plum-600">
-                Save at least 1 Pearl in Tab 1 first.
+                Add at least one spot in the Pearls tab first.
               </p>
             )}
           </div>
@@ -219,7 +221,7 @@ export function HiddenPearlsTab({
                 className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-lavender px-4 py-2 text-xs font-semibold text-white hover:bg-lavender-700"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                Scout More Along the Way
+                Find More Along Your Way
               </button>
             </div>
           ) : (

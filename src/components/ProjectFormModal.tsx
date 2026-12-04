@@ -62,18 +62,18 @@ const MODAL_TOUR_TIPS: Record<
   { title: string; body: string; ctaLabel: string }
 > = {
   2: {
-    title: "Name your trip & pick dates",
-    body: "Give your trip folder a title and destination — perla auto-picks a matching city stamp. Click the date bar to choose exact calendar dates or type flexible days.",
+    title: "Name your trip & choose dates",
+    body: "Give your trip a name and destination, then tap Travel Dates to pick exact dates on the calendar or enter how many flexible days you plan to stay.",
     ctaLabel: "Next: Hotel Base",
   },
   3: {
-    title: "Pin your hotel / home base",
-    body: "Start typing your hotel name to pick from live search results (or paste a Google Maps link). perla uses this pin to rank nearby spots and morning walk times.",
-    ctaLabel: "Next: Vibe & Launch",
+    title: "Pin where you're staying",
+    body: "Start typing your hotel name to pick from live results — or paste a Google Maps link. perla uses this to calculate walking times and prioritize nearby spots.",
+    ctaLabel: "Next: Vibe & Theme",
   },
   4: {
-    title: "Add neighborhoods, vibe & launch",
-    body: "Jot down neighborhoods and your trip mood, pick a pastel folder tint, then click Create Folder & Open Map to start dropping links and weaving your days!",
+    title: "Add your vibe & open the map",
+    body: "List a few neighborhoods, jot down your trip notes, and pick a Color Theme or City Stamp (or let us handle the stamp). Then hit Create Trip & Open Map!",
     ctaLabel: "Got it — start typing!",
   },
 };
@@ -374,10 +374,10 @@ export function ProjectFormModal({
               <span className="text-[11px] font-semibold opacity-75">
                 {mode === "create" ? "New Travel Folder" : "Edit Trip Brief"}
               </span>
-              <h2 className="font-display text-xl font-medium leading-tight">
+              <h2 className="font-display text-2xl font-normal leading-tight">
                 {mode === "create"
-                  ? "Start a Travel Plan"
-                  : "Update Dates & Brief"}
+                  ? "Start a New Trip"
+                  : "Update Trip Details"}
               </h2>
             </div>
           </div>
@@ -477,7 +477,7 @@ export function ProjectFormModal({
                 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-plum-700"
               >
                 <Sparkles className="h-3.5 w-3.5 text-lavender" />
-                Project Name *
+                Trip Name *
               </label>
               <input
                 id="proj-name"
@@ -485,7 +485,7 @@ export function ProjectFormModal({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Kyoto Matcha & Shrines"
+                placeholder="e.g. Kyoto Autumn Escape"
                 className="w-full rounded-2xl border border-lilac-200 bg-lilac-50/60 px-3.5 py-2.5 text-sm text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none focus:ring-2 focus:ring-lavender/15"
               />
             </div>
@@ -496,7 +496,7 @@ export function ProjectFormModal({
                 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-plum-700"
               >
                 <Compass className="h-3.5 w-3.5 text-rose-accent" />
-                City / Region *
+                Destination *
               </label>
               <input
                 id="proj-dest"
@@ -702,7 +702,7 @@ export function ProjectFormModal({
               className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-plum-700"
             >
               <MapPin className="h-3.5 w-3.5 text-lavender" />
-              Neighborhoods &amp; Places to Go
+              Neighborhoods &amp; Areas to Explore
             </label>
             <input
               id="proj-places"
@@ -714,29 +714,29 @@ export function ProjectFormModal({
             />
           </div>
 
-          {/* High-level Instructions */}
+          {/* Trip Vibe & Notes */}
           <div>
             <label
               htmlFor="proj-instructions"
               className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-plum-700"
             >
               <FileText className="h-3.5 w-3.5 text-lavender" />
-              High-Level Brief &amp; Trip Instructions
+              Trip Vibe &amp; Notes
             </label>
             <textarea
               id="proj-instructions"
               rows={3}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
-              placeholder="Share the pace, dream cafes, stationery shops, or things to avoid so PERLA tailors your route and Hidden Pearls…"
+              placeholder="Share your pace, favorite cafés, shops, or things to skip — perla will tailor your routes and suggestions."
               className="w-full resize-none rounded-2xl border border-lilac-200 bg-lilac-50/60 px-3.5 py-2.5 text-sm leading-relaxed text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none focus:ring-2 focus:ring-lavender/15"
             />
           </div>
 
-          {/* Pastel Folder Tint */}
+          {/* Color Theme */}
           <div>
             <span className="mb-1.5 block text-xs font-semibold text-plum-700">
-              Pastel Folder Tint
+              Color Theme
             </span>
             <div className="flex items-center gap-2">
               {ACCENT_OPTIONS.map((key) => {
@@ -762,12 +762,12 @@ export function ProjectFormModal({
 
           {/* Personalized City Icon Stamp Picker */}
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
               <span className="text-xs font-semibold text-plum-700">
-                Personalized City Stamp
+                City Stamp
               </span>
-              <span className="text-[11px] text-plum-400">
-                Auto-matches city, or pick your favorite
+              <span className="text-[11px] text-plum-500">
+                Choose a stamp or let us take care of this one too
               </span>
             </div>
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
@@ -813,7 +813,7 @@ export function ProjectFormModal({
             >
               <Sparkles className="h-3.5 w-3.5" />
               {mode === "create"
-                ? "Create Folder & Open Map"
+                ? "Create Trip & Open Map"
                 : "Save Changes"}
             </button>
           </div>
