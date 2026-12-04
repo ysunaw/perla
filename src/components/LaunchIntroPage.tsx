@@ -3,11 +3,11 @@
 import React from "react";
 import {
   ArrowRight,
-  BedDouble,
   Compass,
   FolderHeart,
   LogIn,
   MapPin,
+  NotebookPen,
   Route,
   User,
 } from "lucide-react";
@@ -154,17 +154,17 @@ export function LaunchIntroPage({
               className="absolute -bottom-2 -right-2 -rotate-12"
             />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-butter-soft text-butter-ink">
-              <BedDouble className="h-4 w-4" />
+              <Route className="h-4 w-4" />
             </span>
             <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-plum-400">
-              02 · Hotel Anchoring
+              02 · Itinerary Planning
             </p>
             <h2 className="mt-0.5 font-display text-2xl font-normal text-plum">
-              Prioritize what&apos;s nearby
+              Shape days around your vibe
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
-              Pin where you&apos;re staying to see live walking distances,
-              convenient morning starts, and hidden gems Along Your Way.
+              Weave saved spots, timely exhibitions, and gems Along Your Way
+              into relaxed or packed daily routes — drag and reorder anytime.
             </p>
           </div>
 
@@ -183,16 +183,16 @@ export function LaunchIntroPage({
               className="absolute -bottom-3 -right-3 hidden rotate-12 sm:inline-flex"
             />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-rose-soft text-rose-ink">
-              <Route className="h-4 w-4" />
+              <NotebookPen className="h-4 w-4" />
             </span>
             <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-plum-400">
-              03 · Flexible Routes
+              03 · Journal &amp; Share
             </p>
             <h2 className="mt-0.5 font-display text-2xl font-normal text-plum">
-              Drag, edit &amp; export
+              Co-plan, jot &amp; export
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
-              Build relaxed or packed full-day plans, drag stops across days,
+              Keep freeform notes on your Canvas, collaborate live with friends,
               and export straight to Google Maps, Markdown, or PDF.
             </p>
           </div>
