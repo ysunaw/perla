@@ -15,6 +15,7 @@ import {
 } from "@/types/perla";
 import { SEED_TRAVEL_PROJECTS } from "@/data/seedProjects";
 import { travelRepository } from "@/lib/storage";
+import { useAuth } from "@/hooks/useAuth";
 
 export interface CreateProjectInput extends ProjectBrief {
   accent: ProjectAccent;
@@ -32,23 +33,35 @@ function slugify(input: string): string {
 }
 
 export function useTravelProjects() {
+  const { user, loading: authLoading, accountProjects, syncAccountProjects } =
+    useAuth();
   const [projects, setProjects] = useState<TravelProject[]>(SEED_TRAVEL_PROJECTS);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setProjects(travelRepository.loadProjects());
-    setHydrated(true);
-  }, []);
+    if (authLoading) return;
+    if (user && accountProjects !== null) {
+      setProjects(accountProjects);
+      setHydrated(true);
+    } else if (!user) {
+      setProjects(travelRepository.loadProjects());
+      setHydrated(true);
+    }
+  }, [authLoading, user, accountProjects]);
 
   const persist = useCallback(
     (updater: (prev: TravelProject[]) => TravelProject[]) => {
       setProjects((prev) => {
         const next = updater(prev);
-        travelRepository.saveProjects(next);
+        if (user) {
+          queueMicrotask(() => syncAccountProjects(next));
+        } else {
+          travelRepository.saveProjects(next);
+        }
         return next;
       });
     },
-    []
+    [user, syncAccountProjects]
   );
 
   const createProject = useCallback(
@@ -327,9 +340,15 @@ export function useTravelProjects() {
   );
 
   const resetAllProjects = useCallback(() => {
-    const fresh = travelRepository.resetProjectsToSeed();
-    setProjects(fresh);
-  }, []);
+    const fresh = SEED_TRAVEL_PROJECTS.map((p) => ({ ...p }));
+    if (user) {
+      syncAccountProjects(fresh);
+      setProjects(fresh);
+    } else {
+      const saved = travelRepository.resetProjectsToSeed();
+      setProjects(saved);
+    }
+  }, [user, syncAccountProjects]);
 
   const importProjects = useCallback(
     (incoming: TravelProject[]) => {

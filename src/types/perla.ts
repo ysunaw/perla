@@ -295,3 +295,34 @@ export function formatDateRange(
   }
   return fmt(startDate || endDate);
 }
+
+/**
+ * Signed-in user account record (public-safe fields; password hash never leaves server/vault).
+ */
+export interface UserAccount {
+  id: string;
+  email: string;
+  displayName: string;
+  createdAt: string;
+}
+
+/**
+ * A user's reusable customized place stored in their personal database library.
+ */
+export interface CustomPlace {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  category: string;
+  lat: number;
+  lng: number;
+  estimatedDurationMins: number;
+  notes: string;
+  sourceUrl?: string;
+  vibeTags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DatabaseBackendKind = "supabase" | "server-db" | "browser-vault";

@@ -12,12 +12,14 @@ import {
   Edit3,
   FolderHeart,
   HelpCircle,
+  LogIn,
   MapPin,
   Plus,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
@@ -26,6 +28,8 @@ import { ProjectFormModal } from "./ProjectFormModal";
 import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
 import { LaunchIntroPage } from "./LaunchIntroPage";
+import { AuthModal } from "./AuthModal";
+import { useAuth } from "@/hooks/useAuth";
 import {
   CreateProjectInput,
   useTravelProjects,
@@ -39,6 +43,7 @@ import {
 
 export function TravelFolderHub() {
   const router = useRouter();
+  const { user } = useAuth();
   const {
     projects,
     createProject,
@@ -51,6 +56,7 @@ export function TravelFolderHub() {
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [exportProject, setExportProject] = useState<TravelProject | null>(
     null
   );
@@ -139,11 +145,20 @@ export function TravelFolderHub() {
 
   if (introChecked && showIntro) {
     return (
-      <LaunchIntroPage
-        projectCount={projects.length}
-        onStartTour={() => dismissIntro(true)}
-        onEnterJournal={() => dismissIntro(false)}
-      />
+      <>
+        <LaunchIntroPage
+          projectCount={projects.length}
+          userDisplayName={user?.displayName || null}
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onStartTour={() => dismissIntro(true)}
+          onEnterJournal={() => dismissIntro(false)}
+        />
+        <AuthModal
+          open={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          folderCount={projects.length}
+        />
+      </>
     );
   }
 
@@ -179,6 +194,31 @@ export function TravelFolderHub() {
                 {totalPearls} pearls
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              title={
+                user
+                  ? `Signed in as ${user.email} — manage saved places & account`
+                  : "Sign in or create an account to save folders & custom places"
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-3 py-2 text-xs font-semibold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50"
+            >
+              {user ? (
+                <>
+                  <User className="h-3.5 w-3.5 text-lavender" />
+                  <span className="max-w-[96px] truncate">
+                    {user.displayName}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-3.5 w-3.5 text-lavender" />
+                  <span className="hidden sm:inline">Sign In</span>
+                </>
+              )}
+            </button>
 
             <button
               type="button"
@@ -569,6 +609,12 @@ export function TravelFolderHub() {
         open={Boolean(exportProject)}
         project={exportProject}
         onClose={() => setExportProject(null)}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        folderCount={projects.length}
       />
     </div>
   );

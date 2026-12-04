@@ -23,6 +23,9 @@ yarn-error.log*
 .env*.local
 .env
 
+# local server-side user database (never commit user logins or personal trips)
+/data/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

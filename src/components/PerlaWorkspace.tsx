@@ -21,6 +21,7 @@ import {
   MapPin,
   Route,
   Sparkles,
+  User,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
 import { CityStampIcon } from "./CityStampIcon";
@@ -34,6 +35,8 @@ import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
 import { HoveringTravelAgent } from "./HoveringTravelAgent";
 import { DateRangePicker } from "./DateRangePicker";
+import { AuthModal } from "./AuthModal";
+import { useAuth } from "@/hooks/useAuth";
 import { buildSinglePinGoogleMapsUrl } from "@/lib/exportTrip";
 import { reanchorItineraryWithHotel } from "@/lib/itineraryEditor";
 import { recommendAlongWayApi } from "@/lib/apiClient";
@@ -59,6 +62,7 @@ interface PerlaWorkspaceProps {
 
 export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const {
     projects,
     hydrated,
@@ -91,6 +95,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Trigger Leaflet invalidateSize when switching into the mobile Map view
@@ -385,6 +390,24 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
             >
               <Cloud className="h-3 w-3 text-lavender" />
               <span className="hidden sm:inline">Share</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              title={
+                user
+                  ? `Signed in as ${user.displayName} — manage saved places`
+                  : "Sign in to save trips & custom places"
+              }
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
+            >
+              <User className="h-3 w-3 text-lavender" />
+              {user && (
+                <span className="hidden max-w-[60px] truncate xl:inline">
+                  {user.displayName}
+                </span>
+              )}
             </button>
 
             {aiMode === "demo" && (
@@ -875,6 +898,35 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
         open={exportModalOpen}
         project={activeProject}
         onClose={() => setExportModalOpen(false)}
+      />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        folderCount={projects.length}
+        activeTripName={activeProject.name}
+        onPinCustomPlaceToTrip={(place) => {
+          const added = addPearlToProject(activeProject.id, {
+            name: place.name,
+            lat: place.lat,
+            lng: place.lng,
+            category: place.category,
+            neighborhood: place.neighborhood || place.city,
+            estimatedDurationMins: place.estimatedDurationMins,
+            vibeTags: place.vibeTags,
+            summary: place.notes,
+            sourceNote: "Added from My Customized Places",
+            sourceUrl: place.sourceUrl,
+          });
+          setFocusTarget({
+            id: added.id,
+            lat: added.lat,
+            lng: added.lng,
+            kind: "pearl",
+            nonce: Date.now(),
+          });
+          showToast(`Added “${place.name}” from your saved places`);
+        }}
       />
     </div>
   );

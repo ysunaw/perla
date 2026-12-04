@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
+import { AuthProvider } from "@/hooks/useAuth";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -43,7 +44,7 @@ export default function RootLayout({
         />
       </head>
       <body className="font-sans bg-paper text-plum antialiased selection:bg-lilac-200 selection:text-plum">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

@@ -6,20 +6,26 @@ import {
   BedDouble,
   Compass,
   FolderHeart,
+  LogIn,
   MapPin,
   Route,
   Sparkles,
+  User,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
 
 interface LaunchIntroPageProps {
   projectCount: number;
+  userDisplayName?: string | null;
+  onOpenAuth?: () => void;
   onStartTour: () => void;
   onEnterJournal: () => void;
 }
 
 export function LaunchIntroPage({
   projectCount,
+  userDisplayName,
+  onOpenAuth,
   onStartTour,
   onEnterJournal,
 }: LaunchIntroPageProps) {
@@ -34,14 +40,36 @@ export function LaunchIntroPage({
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={onEnterJournal}
-          className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white/90 px-4 py-2 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50"
-        >
-          <FolderHeart className="h-3.5 w-3.5 text-lavender" />
-          <span>Open Journal ({projectCount})</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50"
+            >
+              {userDisplayName ? (
+                <>
+                  <User className="h-3.5 w-3.5 text-lavender" />
+                  <span>{userDisplayName}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-3.5 w-3.5 text-lavender" />
+                  <span>Sign In</span>
+                </>
+              )}
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onEnterJournal}
+            className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white/90 px-4 py-2 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50"
+          >
+            <FolderHeart className="h-3.5 w-3.5 text-lavender" />
+            <span>Open Journal ({projectCount})</span>
+          </button>
+        </div>
       </header>
 
       {/* Editorial Centerpiece */}
