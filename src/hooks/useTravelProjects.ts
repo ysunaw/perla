@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  generateShareId,
   HiddenPearl,
   HotelStay,
   ItineraryPlan,
@@ -16,6 +17,7 @@ import {
 import { SEED_TRAVEL_PROJECTS } from "@/data/seedProjects";
 import { travelRepository } from "@/lib/storage";
 import { useAuth } from "@/hooks/useAuth";
+import { pushCollaborativeUpdate } from "@/lib/collabClient";
 
 export interface CreateProjectInput extends ProjectBrief {
   accent: ProjectAccent;
@@ -50,13 +52,35 @@ export function useTravelProjects() {
   }, [authLoading, user, accountProjects]);
 
   const persist = useCallback(
-    (updater: (prev: TravelProject[]) => TravelProject[]) => {
+    (
+      updater: (prev: TravelProject[]) => TravelProject[],
+      options?: {
+        skipCollabPush?: boolean;
+        changedProjectId?: string;
+        editorLabel?: string;
+      }
+    ) => {
       setProjects((prev) => {
         const next = updater(prev);
         if (user) {
           queueMicrotask(() => syncAccountProjects(next));
         } else {
           travelRepository.saveProjects(next);
+        }
+
+        // If the edited folder has collaboration enabled, push live edits to /api/shared
+        if (!options?.skipCollabPush && options?.changedProjectId) {
+          const edited = next.find((p) => p.id === options.changedProjectId);
+          if (edited?.collaborationEnabled && edited.shareId) {
+            queueMicrotask(() => {
+              pushCollaborativeUpdate({
+                code: edited.shareId!,
+                project: edited,
+                editorLabel:
+                  options.editorLabel || user?.displayName || "Collaborator",
+              }).catch(() => {});
+            });
+          }
         }
         return next;
       });
@@ -69,6 +93,11 @@ export function useTravelProjects() {
       const now = new Date().toISOString();
       const created: TravelProject = {
         id: slugify(input.name),
+        shareId: generateShareId(),
+        collaborationEnabled: false,
+        ownerId: user?.id,
+        ownerName: user?.displayName,
+        version: 1,
         name: input.name.trim() || "Untitled Travel Plan",
         destination: input.destination.trim() || "Anywhere",
         placesToGo: input.placesToGo.trim(),
@@ -99,16 +128,18 @@ export function useTravelProjects() {
       projectId: string,
       patch: Partial<ProjectBrief & { accent: ProjectAccent; emoji: string }>
     ) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                ...patch,
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  ...patch,
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -122,22 +153,28 @@ export function useTravelProjects() {
   );
 
   const addPearlToProject = useCallback(
-    (projectId: string, pearl: Omit<Pearl, "id" | "createdAt">): Pearl => {
+    (
+      projectId: string,
+      pearl: Omit<Pearl, "id" | "createdAt">,
+      editorLabel?: string
+    ): Pearl => {
       const newPearl: Pearl = {
         ...pearl,
         id: `pearl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         createdAt: new Date().toISOString(),
       };
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                pearls: [newPearl, ...proj.pearls],
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  pearls: [newPearl, ...proj.pearls],
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId, editorLabel }
       );
       return newPearl;
     },
@@ -150,18 +187,20 @@ export function useTravelProjects() {
       pearlId: string,
       patch: Partial<Omit<Pearl, "id" | "createdAt">>
     ) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                pearls: proj.pearls.map((p) =>
-                  p.id === pearlId ? { ...p, ...patch } : p
-                ),
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  pearls: proj.pearls.map((p) =>
+                    p.id === pearlId ? { ...p, ...patch } : p
+                  ),
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -169,16 +208,18 @@ export function useTravelProjects() {
 
   const deletePearlFromProject = useCallback(
     (projectId: string, pearlId: string) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                pearls: proj.pearls.filter((p) => p.id !== pearlId),
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  pearls: proj.pearls.filter((p) => p.id !== pearlId),
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -187,19 +228,21 @@ export function useTravelProjects() {
   const resetProjectPearls = useCallback(
     (projectId: string) => {
       const seedMatch = SEED_TRAVEL_PROJECTS.find((p) => p.id === projectId);
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                pearls: seedMatch ? seedMatch.pearls : [],
-                itinerary: null,
-                timelyEvents: null,
-                recommendations: null,
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  pearls: seedMatch ? seedMatch.pearls : [],
+                  itinerary: null,
+                  timelyEvents: null,
+                  recommendations: null,
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -207,12 +250,14 @@ export function useTravelProjects() {
 
   const setProjectItinerary = useCallback(
     (projectId: string, plan: ItineraryPlan | null) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? { ...proj, itinerary: plan, updatedAt: new Date().toISOString() }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? { ...proj, itinerary: plan, updatedAt: new Date().toISOString() }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -220,16 +265,18 @@ export function useTravelProjects() {
 
   const setProjectTimelyEvents = useCallback(
     (projectId: string, bundle: TimelyEventsBundle | null) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                timelyEvents: bundle,
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  timelyEvents: bundle,
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -251,16 +298,18 @@ export function useTravelProjects() {
         createdAt: new Date().toISOString(),
       };
 
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                pearls: [newPearl, ...proj.pearls],
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  pearls: [newPearl, ...proj.pearls],
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
 
       return newPearl;
@@ -270,16 +319,18 @@ export function useTravelProjects() {
 
   const setProjectRecommendations = useCallback(
     (projectId: string, bundle: RecommendationBundle | null) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? {
-                ...proj,
-                recommendations: bundle,
-                updatedAt: new Date().toISOString(),
-              }
-            : proj
-        )
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  recommendations: bundle,
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId }
       );
     },
     [persist]
@@ -301,24 +352,26 @@ export function useTravelProjects() {
         createdAt: new Date().toISOString(),
       };
 
-      persist((prev) =>
-        prev.map((proj) => {
-          if (proj.id !== projectId) return proj;
-          const nextRecs = proj.recommendations
-            ? {
-                ...proj.recommendations,
-                hiddenPearls: proj.recommendations.hiddenPearls.filter(
-                  (h) => h.id !== hidden.id
-                ),
-              }
-            : null;
-          return {
-            ...proj,
-            pearls: [newPearl, ...proj.pearls],
-            recommendations: nextRecs,
-            updatedAt: new Date().toISOString(),
-          };
-        })
+      persist(
+        (prev) =>
+          prev.map((proj) => {
+            if (proj.id !== projectId) return proj;
+            const nextRecs = proj.recommendations
+              ? {
+                  ...proj.recommendations,
+                  hiddenPearls: proj.recommendations.hiddenPearls.filter(
+                    (h) => h.id !== hidden.id
+                  ),
+                }
+              : null;
+            return {
+              ...proj,
+              pearls: [newPearl, ...proj.pearls],
+              recommendations: nextRecs,
+              updatedAt: new Date().toISOString(),
+            };
+          }),
+        { changedProjectId: projectId }
       );
 
       return newPearl;
@@ -327,13 +380,15 @@ export function useTravelProjects() {
   );
 
   const setProjectHotel = useCallback(
-    (projectId: string, hotel: HotelStay | null) => {
-      persist((prev) =>
-        prev.map((proj) =>
-          proj.id === projectId
-            ? { ...proj, hotel, updatedAt: new Date().toISOString() }
-            : proj
-        )
+    (projectId: string, hotel: HotelStay | null, editorLabel?: string) => {
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? { ...proj, hotel, updatedAt: new Date().toISOString() }
+              : proj
+          ),
+        { changedProjectId: projectId, editorLabel }
       );
     },
     [persist]
@@ -369,6 +424,28 @@ export function useTravelProjects() {
     [persist]
   );
 
+  const upsertProject = useCallback(
+    (incoming: TravelProject, skipCollabPush = true) => {
+      persist(
+        (prev) => {
+          const idx = prev.findIndex(
+            (p) =>
+              p.id === incoming.id ||
+              (incoming.shareId && p.shareId === incoming.shareId)
+          );
+          if (idx >= 0) {
+            const copy = [...prev];
+            copy[idx] = incoming;
+            return copy;
+          }
+          return [incoming, ...prev];
+        },
+        { skipCollabPush }
+      );
+    },
+    [persist]
+  );
+
   return {
     projects,
     hydrated,
@@ -387,5 +464,6 @@ export function useTravelProjects() {
     setProjectHotel,
     resetAllProjects,
     importProjects,
+    upsertProject,
   };
 }

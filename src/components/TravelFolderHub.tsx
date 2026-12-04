@@ -51,6 +51,7 @@ export function TravelFolderHub() {
     deleteProject,
     resetAllProjects,
     importProjects,
+    upsertProject,
   } = useTravelProjects();
 
   const [query, setQuery] = useState("");
@@ -236,7 +237,7 @@ export function TravelFolderHub() {
               className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-3.5 py-2 text-xs font-bold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-100"
             >
               <Cloud className="h-3.5 w-3.5 text-lavender" />
-              <span className="hidden sm:inline">Online &amp; Share</span>
+              <span className="hidden sm:inline">Share</span>
             </button>
 
             <div className="relative">
@@ -603,6 +604,7 @@ export function TravelFolderHub() {
         projects={projects}
         onClose={() => setSyncModalOpen(false)}
         onImportProjects={importProjects}
+        onProjectUpdated={upsertProject}
       />
 
       <ExportTripModal

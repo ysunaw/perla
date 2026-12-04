@@ -138,8 +138,23 @@ export interface ProjectBrief {
   instructions: string;
 }
 
+export interface ProjectCollaborator {
+  userId: string;
+  displayName: string;
+  email?: string;
+  role: "owner" | "editor";
+  joinedAt: string;
+}
+
 export interface TravelProject extends ProjectBrief {
   id: string;
+  shareId?: string;
+  collaborationEnabled?: boolean;
+  ownerId?: string;
+  ownerName?: string;
+  collaborators?: ProjectCollaborator[];
+  version?: number;
+  lastEditedBy?: string;
   accent: ProjectAccent;
   emoji: string;
   pearls: Pearl[];
@@ -148,6 +163,16 @@ export interface TravelProject extends ProjectBrief {
   recommendations: RecommendationBundle | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export function generateShareId(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const block = (len: number) =>
+    Array.from(
+      { length: len },
+      () => alphabet[Math.floor(Math.random() * alphabet.length)]
+    ).join("");
+  return `PERLA-${block(4)}-${block(4)}`;
 }
 
 export interface AgentSuggestedPearl {

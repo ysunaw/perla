@@ -41,6 +41,10 @@ import { buildSinglePinGoogleMapsUrl } from "@/lib/exportTrip";
 import { reanchorItineraryWithHotel } from "@/lib/itineraryEditor";
 import { recommendAlongWayApi } from "@/lib/apiClient";
 import {
+  fetchCollaborativeFolder,
+  joinCollaborativeFolder,
+} from "@/lib/collabClient";
+import {
   CreateProjectInput,
   useTravelProjects,
 } from "@/hooks/useTravelProjects";
@@ -58,9 +62,10 @@ import {
 
 interface PerlaWorkspaceProps {
   projectId: string;
+  shareCode?: string | null;
 }
 
-export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
+export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
   const router = useRouter();
   const { user } = useAuth();
   const {
@@ -78,12 +83,23 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
     saveHiddenPearlToProject,
     setProjectHotel,
     importProjects,
+    upsertProject,
   } = useTravelProjects();
 
-  const project = useMemo(
-    () => projects.find((p) => p.id === projectId) || null,
-    [projects, projectId]
-  );
+  const normalizedShareCode = shareCode?.trim().toUpperCase() || null;
+
+  const project = useMemo(() => {
+    if (normalizedShareCode) {
+      const byShare = projects.find(
+        (p) => p.shareId?.toUpperCase() === normalizedShareCode
+      );
+      if (byShare) return byShare;
+    }
+    return projects.find((p) => p.id === projectId) || null;
+  }, [projects, projectId, normalizedShareCode]);
+
+  const [joiningShared, setJoiningShared] = useState(false);
+  const [joinSharedError, setJoinSharedError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("pearls");
   const [mobileView, setMobileView] = useState<"plan" | "map">("plan");
@@ -114,6 +130,66 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
       setToast((prev) => (prev === message ? null : prev));
     }, 3200);
   }, []);
+
+  // Auto-join shared collaborative folder when opened via invite link (/travel?share=PERLA-XXXX-XXXX)
+  const hasSharedLoaded = Boolean(
+    normalizedShareCode &&
+      project?.shareId?.toUpperCase() === normalizedShareCode
+  );
+  useEffect(() => {
+    if (!normalizedShareCode || hasSharedLoaded) return;
+    let cancelled = false;
+    setJoiningShared(true);
+    setJoinSharedError(null);
+    joinCollaborativeFolder({ code: normalizedShareCode, actor: user })
+      .then((joined) => {
+        if (cancelled) return;
+        upsertProject(joined, true);
+        showToast(`Joined shared trip “${joined.name}”`);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setJoinSharedError(
+          err instanceof Error ? err.message : "Could not open shared trip."
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setJoiningShared(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [normalizedShareCode, hasSharedLoaded, user, upsertProject, showToast]);
+
+  // Live multi-user polling for active collaborative folders
+  const activeShareId = project?.collaborationEnabled ? project.shareId : null;
+  const activeVersion = project?.version || 0;
+  useEffect(() => {
+    if (!activeShareId) return;
+    let cancelled = false;
+
+    const pullLatest = async () => {
+      const remote = await fetchCollaborativeFolder(activeShareId);
+      if (cancelled || !remote) return;
+      if ((remote.version || 0) > activeVersion) {
+        upsertProject(remote, true);
+        if (remote.lastEditedBy && remote.lastEditedBy !== user?.displayName) {
+          showToast(`Updated by ${remote.lastEditedBy}`);
+        }
+      }
+    };
+
+    const interval = window.setInterval(pullLatest, 4500);
+    const onFocus = () => {
+      pullLatest();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [activeShareId, activeVersion, upsertProject, user?.displayName, showToast]);
 
   const handleSelectPearl = useCallback((pearl: Pearl) => {
     setFocusTarget({
@@ -279,12 +355,30 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   const handleSetHotelFromAgent = useCallback(
     (hotel: HotelStay) => {
       if (!project) return;
-      setProjectHotel(project.id, hotel);
+      setProjectHotel(project.id, hotel, "Perla Assistant");
       syncWorkspaceToHotel(hotel);
       showToast(`Pinned ${hotel.name} — updated routes & nearby picks`);
     },
     [project, setProjectHotel, syncWorkspaceToHotel, showToast]
   );
+
+  if (joiningShared && !project) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-lilac-50 bg-soft-mesh p-6 text-center">
+        <div className="max-w-md rounded-3xl border border-lilac-200 bg-white p-8 shadow-soft">
+          <div className="mx-auto mb-4 flex justify-center">
+            <PerlaLogo size={48} />
+          </div>
+          <h1 className="font-display text-2xl font-normal text-plum">
+            Joining Shared Trip…
+          </h1>
+          <p className="mt-2 font-mono text-xs text-plum-600">
+            {normalizedShareCode}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (hydrated && !project) {
     return (
@@ -293,12 +387,12 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
           <div className="mx-auto mb-4 flex justify-center">
             <PerlaLogo size={52} />
           </div>
-          <h1 className="font-display text-2xl font-medium text-plum">
+          <h1 className="font-display text-2xl font-normal text-plum">
             Travel Folder Not Found
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-plum-600">
-            This travel plan may have been removed or renamed. Head back to your
-            Travel folder to open or start a plan.
+            {joinSharedError ||
+              "This travel plan may have been removed or collaboration may be paused. Head back to your Travel folder to open or join a plan."}
           </p>
           <Link
             href="/"
@@ -385,11 +479,19 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
-              title="Share link or migrate to online workspace"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 sm:px-2.5"
+              title="Share Trip ID & collaborate together"
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold transition sm:px-2.5 ${
+                activeProject.collaborationEnabled
+                  ? "border-matcha-ink/25 bg-matcha-soft/80 text-matcha-ink hover:bg-matcha-soft"
+                  : "border-lilac-200 bg-white text-plum-700 hover:border-lavender hover:bg-lilac-100"
+              }`}
             >
               <Cloud className="h-3 w-3 text-lavender" />
-              <span className="hidden sm:inline">Share</span>
+              <span className="hidden sm:inline">
+                {activeProject.collaborationEnabled
+                  ? `Shared (${Math.max(1, activeProject.collaborators?.length || 1)})`
+                  : "Share"}
+              </span>
             </button>
 
             <button
@@ -788,7 +890,9 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
           <HoveringTravelAgent
             projectBrief={projectBrief}
             pearls={activeProject.pearls}
-            onAddPearl={(pearl) => addPearlToProject(activeProject.id, pearl)}
+            onAddPearl={(pearl) =>
+              addPearlToProject(activeProject.id, pearl, "Perla Assistant")
+            }
             onSelectPearl={handleSelectPearl}
             onSetHotel={handleSetHotelFromAgent}
             onAiModeDetected={setAiMode}
@@ -892,6 +996,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
           importProjects(incoming);
           showToast(`Imported ${incoming.length} travel folder(s)`);
         }}
+        onProjectUpdated={upsertProject}
       />
 
       <ExportTripModal

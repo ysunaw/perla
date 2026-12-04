@@ -1,7 +1,13 @@
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { CustomPlace, TravelProject, UserAccount } from "@/types/perla";
+import {
+  CustomPlace,
+  generateShareId,
+  ProjectCollaborator,
+  TravelProject,
+  UserAccount,
+} from "@/types/perla";
 import { SEED_TRAVEL_PROJECTS } from "@/data/seedProjects";
 
 /**
@@ -33,6 +39,8 @@ interface PerlaDatabaseFile {
   sessions: StoredSession[];
   foldersByUser: Record<string, TravelProject[]>;
   customPlacesByUser: Record<string, CustomPlace[]>;
+  sharedFolders: Record<string, TravelProject>;
+  joinedShareIdsByUser: Record<string, string[]>;
 }
 
 const DB_DIR = path.join(process.cwd(), "data");
@@ -47,6 +55,8 @@ function createEmptyDb(): PerlaDatabaseFile {
     sessions: [],
     foldersByUser: {},
     customPlacesByUser: {},
+    sharedFolders: {},
+    joinedShareIdsByUser: {},
   };
 }
 
@@ -68,6 +78,15 @@ function readDb(): PerlaDatabaseFile {
       customPlacesByUser:
         parsed.customPlacesByUser && typeof parsed.customPlacesByUser === "object"
           ? parsed.customPlacesByUser
+          : {},
+      sharedFolders:
+        parsed.sharedFolders && typeof parsed.sharedFolders === "object"
+          ? parsed.sharedFolders
+          : {},
+      joinedShareIdsByUser:
+        parsed.joinedShareIdsByUser &&
+        typeof parsed.joinedShareIdsByUser === "object"
+          ? parsed.joinedShareIdsByUser
           : {},
     };
   } catch {
@@ -224,13 +243,45 @@ export function revokeSessionToken(token?: string | null): void {
   writeDb(db);
 }
 
+function normalizeShareCode(code: string): string {
+  return code.trim().toUpperCase();
+}
+
 export function getUserWorkspaceData(userId: string): {
   projects: TravelProject[];
   customPlaces: CustomPlace[];
 } {
   const db = readDb();
+  const owned = db.foldersByUser[userId] || [];
+  const joinedCodes = db.joinedShareIdsByUser[userId] || [];
+
+  // Replace owned folders that are actively shared with the latest canonical shared copy
+  const seenShareIds = new Set<string>();
+  const merged: TravelProject[] = owned.map((proj) => {
+    if (proj.shareId) {
+      const key = normalizeShareCode(proj.shareId);
+      const shared = db.sharedFolders[key];
+      if (shared) {
+        seenShareIds.add(key);
+        return shared;
+      }
+    }
+    return proj;
+  });
+
+  // Append joined collaborative folders from other users
+  for (const rawCode of joinedCodes) {
+    const key = normalizeShareCode(rawCode);
+    if (seenShareIds.has(key)) continue;
+    const shared = db.sharedFolders[key];
+    if (shared && shared.collaborationEnabled) {
+      seenShareIds.add(key);
+      merged.unshift(shared);
+    }
+  }
+
   return {
-    projects: db.foldersByUser[userId] || [],
+    projects: merged,
     customPlaces: db.customPlacesByUser[userId] || [],
   };
 }
@@ -243,15 +294,220 @@ export function saveUserWorkspaceData(
   }
 ): { projects: TravelProject[]; customPlaces: CustomPlace[] } {
   const db = readDb();
+  const actor = db.users.find((u) => u.id === userId);
+  const actorName = actor?.displayName || "Collaborator";
+
   if (Array.isArray(payload.projects)) {
-    db.foldersByUser[userId] = payload.projects;
+    const ownedList: TravelProject[] = [];
+    for (const proj of payload.projects) {
+      if (proj.shareId && db.sharedFolders[normalizeShareCode(proj.shareId)]) {
+        const key = normalizeShareCode(proj.shareId);
+        const existing = db.sharedFolders[key];
+        const updatedShared: TravelProject = {
+          ...proj,
+          shareId: key,
+          ownerId: existing.ownerId || proj.ownerId || userId,
+          ownerName: existing.ownerName || proj.ownerName || actorName,
+          collaborators:
+            proj.collaborators && proj.collaborators.length > 0
+              ? proj.collaborators
+              : existing.collaborators,
+          version: (existing.version || 1) + 1,
+          lastEditedBy: actorName,
+          updatedAt: new Date().toISOString(),
+        };
+        db.sharedFolders[key] = updatedShared;
+        // Keep in ownedList if user owns it (joined folders stay referenced via joinedShareIdsByUser)
+        if (updatedShared.ownerId === userId) {
+          ownedList.push(updatedShared);
+        }
+      } else {
+        ownedList.push(proj);
+      }
+    }
+    db.foldersByUser[userId] = ownedList;
   }
+
   if (Array.isArray(payload.customPlaces)) {
     db.customPlacesByUser[userId] = payload.customPlaces;
   }
   writeDb(db);
-  return {
-    projects: db.foldersByUser[userId] || [],
-    customPlaces: db.customPlacesByUser[userId] || [],
+  return getUserWorkspaceData(userId);
+}
+
+export function publishSharedFolder(params: {
+  project: TravelProject;
+  collaborationEnabled: boolean;
+  actor?: UserAccount | null;
+}): TravelProject {
+  const db = readDb();
+  const now = new Date().toISOString();
+  const shareId = normalizeShareCode(params.project.shareId || generateShareId());
+  const existing = db.sharedFolders[shareId];
+
+  const ownerId =
+    existing?.ownerId ||
+    params.project.ownerId ||
+    params.actor?.id ||
+    "guest-owner";
+  const ownerName =
+    existing?.ownerName ||
+    params.project.ownerName ||
+    params.actor?.displayName ||
+    "Trip Owner";
+
+  const existingCollabs: ProjectCollaborator[] =
+    existing?.collaborators || params.project.collaborators || [];
+  const hasOwnerInList = existingCollabs.some((c) => c.userId === ownerId);
+  const collaborators: ProjectCollaborator[] = hasOwnerInList
+    ? existingCollabs
+    : [
+        {
+          userId: ownerId,
+          displayName: ownerName,
+          email: params.actor?.email,
+          role: "owner",
+          joinedAt: now,
+        },
+        ...existingCollabs,
+      ];
+
+  const saved: TravelProject = {
+    ...params.project,
+    shareId,
+    collaborationEnabled: params.collaborationEnabled,
+    ownerId,
+    ownerName,
+    collaborators,
+    version: (existing?.version || params.project.version || 0) + 1,
+    lastEditedBy: params.actor?.displayName || ownerName,
+    updatedAt: now,
   };
+
+  db.sharedFolders[shareId] = saved;
+
+  // Also ensure the signed-in owner's folder list reflects this shareId
+  if (params.actor?.id) {
+    const owned = db.foldersByUser[params.actor.id] || [];
+    const idx = owned.findIndex((p) => p.id === saved.id);
+    if (idx >= 0) {
+      owned[idx] = saved;
+    } else {
+      owned.unshift(saved);
+    }
+    db.foldersByUser[params.actor.id] = owned;
+  }
+
+  writeDb(db);
+  return saved;
+}
+
+export function getSharedFolderByCode(code: string): TravelProject | null {
+  const db = readDb();
+  const key = normalizeShareCode(code);
+  return db.sharedFolders[key] || null;
+}
+
+export function joinSharedFolder(params: {
+  code: string;
+  actor?: UserAccount | null;
+  guestName?: string;
+}): { project: TravelProject } | { error: string; status: number } {
+  const db = readDb();
+  const key = normalizeShareCode(params.code);
+  const shared = db.sharedFolders[key];
+
+  if (!shared) {
+    return {
+      error: `No shared trip found for code "${key}". Double-check the Trip ID and try again.`,
+      status: 404,
+    };
+  }
+  if (!shared.collaborationEnabled) {
+    return {
+      error: "The trip owner has paused collaboration on this folder.",
+      status: 403,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const userId =
+    params.actor?.id ||
+    `guest_${crypto.randomBytes(4).toString("hex")}`;
+  const displayName =
+    params.actor?.displayName || params.guestName?.trim() || "Collaborator";
+
+  const collaborators = [...(shared.collaborators || [])];
+  if (!collaborators.some((c) => c.userId === userId)) {
+    collaborators.push({
+      userId,
+      displayName,
+      email: params.actor?.email,
+      role: "editor",
+      joinedAt: now,
+    });
+  }
+
+  const updated: TravelProject = {
+    ...shared,
+    collaborators,
+    version: (shared.version || 1) + 1,
+    updatedAt: now,
+  };
+  db.sharedFolders[key] = updated;
+
+  if (params.actor?.id) {
+    const list = db.joinedShareIdsByUser[params.actor.id] || [];
+    if (!list.includes(key)) {
+      db.joinedShareIdsByUser[params.actor.id] = [key, ...list];
+    }
+  }
+
+  writeDb(db);
+  return { project: updated };
+}
+
+export function updateSharedFolder(params: {
+  code: string;
+  project: TravelProject;
+  actor?: UserAccount | null;
+  editorLabel?: string;
+}): { project: TravelProject } | { error: string; status: number } {
+  const db = readDb();
+  const key = normalizeShareCode(params.code);
+  const existing = db.sharedFolders[key];
+
+  if (!existing) {
+    return { error: "Shared folder not found.", status: 404 };
+  }
+  if (!existing.collaborationEnabled) {
+    return {
+      error: "Collaboration is disabled for this trip.",
+      status: 403,
+    };
+  }
+
+  const editorName =
+    params.editorLabel || params.actor?.displayName || "Collaborator";
+  const updated: TravelProject = {
+    ...params.project,
+    id: existing.id,
+    shareId: key,
+    collaborationEnabled: existing.collaborationEnabled,
+    ownerId: existing.ownerId,
+    ownerName: existing.ownerName,
+    collaborators: existing.collaborators,
+    version: (existing.version || 1) + 1,
+    lastEditedBy: editorName,
+    updatedAt: new Date().toISOString(),
+  };
+
+  db.sharedFolders[key] = updated;
+  if (existing.ownerId && db.foldersByUser[existing.ownerId]) {
+    db.foldersByUser[existing.ownerId] = db.foldersByUser[existing.ownerId].map(
+      (p) => (p.id === updated.id || p.shareId === key ? updated : p)
+    );
+  }
+  writeDb(db);
+  return { project: updated };
 }

@@ -19,10 +19,16 @@ create policy "Users can manage their own profile"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
--- 2. Per-user Travel Folders (including hotel base, itinerary, pearls, and events)
+-- 2. Per-user & Collaborative Travel Folders (with unique share_id for live co-editing)
 create table if not exists public.travel_projects (
   id text not null,
   owner_id uuid not null references auth.users(id) on delete cascade,
+  owner_name text not null default '',
+  share_id text unique,
+  collaboration_enabled boolean not null default false,
+  collaborators jsonb not null default '[]'::jsonb,
+  version integer not null default 1,
+  last_edited_by text,
   workspace_key text not null default 'default',
   name text not null,
   destination text not null,
@@ -49,20 +55,62 @@ create table if not exists public.travel_projects (
 create index if not exists idx_travel_projects_owner
   on public.travel_projects (owner_id, updated_at desc);
 
+create index if not exists idx_travel_projects_share_id
+  on public.travel_projects (share_id);
+
+-- 2b. Collaborator membership table for multi-user shared journals
+create table if not exists public.project_collaborators (
+  share_id text not null references public.travel_projects(share_id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  display_name text not null default '',
+  role text not null default 'editor' check (role in ('owner', 'editor')),
+  joined_at timestamptz not null default now(),
+  primary key (share_id, user_id)
+);
+
+alter table public.project_collaborators enable row level security;
+
+drop policy if exists "Users can join and view collaborators" on public.project_collaborators;
+create policy "Users can join and view collaborators"
+  on public.project_collaborators
+  for all
+  using (auth.uid() is not null)
+  with check (auth.uid() = user_id);
+
 alter table public.travel_projects enable row level security;
 
 drop policy if exists "Owners can manage their travel projects" on public.travel_projects;
-create policy "Owners can manage their travel projects"
+create policy "Owners and collaborators can manage shared travel projects"
   on public.travel_projects
   for all
-  using (auth.uid() = owner_id)
-  with check (auth.uid() = owner_id);
+  using (
+    auth.uid() = owner_id
+    or (
+      collaboration_enabled = true
+      and exists (
+        select 1 from public.project_collaborators pc
+        where pc.share_id = travel_projects.share_id
+          and pc.user_id = auth.uid()
+      )
+    )
+  )
+  with check (
+    auth.uid() = owner_id
+    or (
+      collaboration_enabled = true
+      and exists (
+        select 1 from public.project_collaborators pc
+        where pc.share_id = travel_projects.share_id
+          and pc.user_id = auth.uid()
+      )
+    )
+  );
 
 drop policy if exists "Public can read shared travel projects" on public.travel_projects;
-create policy "Public can read shared travel projects"
+create policy "Anyone with a share_id can read collaborative travel projects"
   on public.travel_projects
   for select
-  using (is_public = true);
+  using (is_public = true or collaboration_enabled = true);
 
 -- 3. Per-user Customized Places Library (reusable across any trip folder)
 create table if not exists public.custom_places (
