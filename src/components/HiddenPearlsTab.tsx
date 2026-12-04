@@ -92,7 +92,7 @@ export function HiddenPearlsTab({
         <div className="mb-2 flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-semibold text-lavender-700 shadow-soft-sm">
             <Sparkles className="h-3 w-3 text-lavender" />
-            Along the Way
+            Along Your Way
           </span>
           <span className="font-mono text-[10px] text-plum-600">
             {pearls.length} pearls mapped

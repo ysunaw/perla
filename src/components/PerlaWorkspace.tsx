@@ -640,14 +640,14 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
             <button
               type="button"
               onClick={() => setActiveTab("hidden")}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold whitespace-nowrap transition ${
                 activeTab === "hidden"
                   ? "bg-pearl-mist text-plum shadow-soft-sm"
                   : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 text-lavender" />
-              <span>Along Way</span>
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-lavender" />
+              <span>Along Your Way</span>
             </button>
           </div>
         </nav>
@@ -817,14 +817,14 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
               setActiveTab("hidden");
               setMobileView("plan");
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[10px] font-semibold whitespace-nowrap transition ${
               mobileView === "plan" && activeTab === "hidden"
                 ? "bg-pearl-mist text-plum shadow-soft-sm"
                 : "text-plum-600"
             }`}
           >
             <Sparkles className="h-4 w-4" />
-            <span>Along Way</span>
+            <span>Along Your Way</span>
           </button>
 
           <button
