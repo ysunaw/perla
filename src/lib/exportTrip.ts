@@ -257,9 +257,11 @@ export function buildGoogleMyMapsKml(project: TravelProject): string {
 }
 
 /**
- * Generates a clean, Notion-ready Markdown travel journal & itinerary.
+ * Generates a rich, complete Markdown version of the trip — including full itinerary
+ * details, spot descriptions, transit notes, hotel base, clickable Google Maps links,
+ * timely exhibitions, and Canvas notes.
  */
-export function buildNotionMarkdown(project: TravelProject): string {
+export function buildTripMarkdown(project: TravelProject): string {
   const dateLabel = formatDateRange(
     project.startDate,
     project.endDate,
@@ -267,13 +269,20 @@ export function buildNotionMarkdown(project: TravelProject): string {
     project.flexibleDays,
     project.flexibleWindow
   );
-  const fullMapUrl = buildGoogleMapsTripUrl(project);
+
+  const pearlById = new Map(project.pearls.map((p) => [p.id, p]));
+  const pearlByName = new Map(
+    project.pearls.map((p) => [p.name.toLowerCase(), p])
+  );
 
   const lines: string[] = [
     `# ${project.name}`,
     ``,
     `> **Destination:** ${project.destination}  `,
     `> **Dates:** ${dateLabel}  `,
+    ...(project.placesToGo
+      ? [`> **Neighborhoods:** ${project.placesToGo}  `]
+      : []),
     ...(project.hotel
       ? [
           `> **Hotel Base:** [${project.hotel.name}](${buildSinglePinGoogleMapsUrl(
@@ -282,95 +291,155 @@ export function buildNotionMarkdown(project: TravelProject): string {
             project.hotel.lng,
             project.hotel.neighborhood || project.destination
           )})${project.hotel.neighborhood ? ` (${project.hotel.neighborhood})` : ""}${
-            project.hotel.notes ? ` — ${project.hotel.notes}` : ""
-          }  `,
+            project.hotel.address ? ` · ${project.hotel.address}` : ""
+          }${project.hotel.notes ? ` — ${project.hotel.notes}` : ""}  `,
         ]
       : []),
-    ...(project.placesToGo ? [`> **Neighborhoods:** ${project.placesToGo}  `] : []),
-    `> **Google Map:** [Open Multi-Pin Route in Google Maps](${fullMapUrl})`,
+    ...(project.googleMapUrl
+      ? [`> **Saved Google Map:** [Open Trip Map](${project.googleMapUrl})  `]
+      : []),
+    `> **Saved Spots:** ${project.pearls.length} Pearls`,
     ``,
   ];
 
   if (project.instructions) {
-    lines.push(`## Trip Brief & Vibe`, ``, project.instructions, ``);
+    lines.push(`## Trip Vibe & Notes`, ``, project.instructions, ``);
   }
 
+  // Full Rich Day-by-Day Itinerary
   if (project.itinerary && project.itinerary.days.length > 0) {
     lines.push(
-      `## Itinerary — ${project.itinerary.tripTitle}`,
-      `*Pace: ${project.itinerary.pace} · ${project.itinerary.days.length} days*`,
+      `## Day-by-Day Itinerary — ${project.itinerary.tripTitle}`,
+      `*Pace: ${project.itinerary.pace} · ${project.itinerary.days.length} ${
+        project.itinerary.days.length === 1 ? "day" : "days"
+      }${
+        project.itinerary.focusTags?.length
+          ? ` · Focus: ${project.itinerary.focusTags.join(", ")}`
+          : ""
+      }*`,
       ``
     );
 
     for (const day of project.itinerary.days) {
-      const dayMapUrl = buildGoogleMapsTripUrl(project, day);
       lines.push(
         `### Day ${day.dayNumber}: ${day.title}`,
-        `**Areas:** ${day.areaFocus} · [Open Day ${day.dayNumber} in Google Maps](${dayMapUrl})`,
+        `**Areas:** ${day.areaFocus}`,
         `> ${day.rationale}`,
         ``
       );
+
       day.stops.forEach((stop, i) => {
+        const matchedPearl =
+          pearlById.get(stop.pearlId) ||
+          pearlByName.get(stop.name.toLowerCase());
         const pinUrl = buildSinglePinGoogleMapsUrl(
           stop.name,
           stop.lat,
           stop.lng,
           stop.neighborhood || project.destination
         );
+        const sourceUrl =
+          matchedPearl?.sourceUrl || extractFirstUrl(matchedPearl?.sourceNote);
+
         lines.push(
-          `- [ ] **${i + 1}. ${stop.timeBlock} — [${stop.name}](${pinUrl})** (${stop.neighborhood} · ${stop.category} · ${stop.dwellMins}m)`,
-          `  - *Tip:* ${stop.tip}`,
-          `  - *Transit:* ${stop.transitNote}`
+          `#### ${i + 1}. ${stop.timeBlock} — [${stop.name}](${pinUrl})`,
+          `- **Location:** ${stop.neighborhood} · **Category:** ${stop.category} · **Planned time:** ~${stop.dwellMins} mins`
+        );
+        if (matchedPearl?.summary) {
+          lines.push(`- **About:** ${matchedPearl.summary}`);
+        }
+        if (stop.tip) {
+          lines.push(`- **Tip:** ${stop.tip}`);
+        }
+        if (stop.transitNote) {
+          lines.push(`- **Getting there:** ${stop.transitNote}`);
+        }
+        if (matchedPearl?.vibeTags?.length) {
+          lines.push(`- **Vibe:** ${matchedPearl.vibeTags.join(" · ")}`);
+        }
+        lines.push(
+          `- **Links:** [Open in Google Maps](${pinUrl})${
+            sourceUrl
+              ? ` · [${getSourceLinkLabel(sourceUrl)}](${sourceUrl})`
+              : ""
+          }`,
+          ``
         );
       });
-      lines.push(``);
     }
   }
 
+  // Timely Events & Special Exhibitions
   if (project.timelyEvents && project.timelyEvents.events.length > 0) {
     lines.push(
       `## Timely Events & Special Exhibitions`,
-      `*Window: ${project.timelyEvents.dateSummary}*`,
+      `*Dates: ${project.timelyEvents.dateSummary}*`,
       ``
     );
     for (const ev of project.timelyEvents.events) {
       const evUrl = buildSinglePinGoogleMapsUrl(
-        `${ev.venue} ${ev.neighborhood}`,
+        ev.venue,
         ev.lat,
-        ev.lng
+        ev.lng,
+        ev.neighborhood || project.destination
       );
       lines.push(
-        `- **${ev.title}** @ [${ev.venue}](${evUrl}) (${ev.neighborhood}) — *${ev.category} · ${ev.dateWindow}*`,
-        `  - ${ev.summary}`,
-        `  - *Why now:* ${ev.whyTimely}`
+        `### ${ev.title}`,
+        `- **Venue:** [${ev.venue}](${evUrl}) (${ev.neighborhood})`,
+        `- **When:** ${ev.dateWindow} · **Type:** ${ev.category}`,
+        `- **Details:** ${ev.summary}`,
+        `- **Why go now:** ${ev.whyTimely}`,
+        ``
       );
     }
-    lines.push(``);
   }
 
-  lines.push(`## All Saved Pearls (${project.pearls.length})`, ``);
+  // Rich Saved Pearls Guide Grouped by Neighborhood
+  lines.push(`## All Saved Spots (${project.pearls.length})`, ``);
   if (project.pearls.length === 0) {
-    lines.push(`*No pearls saved yet.*`, ``);
+    lines.push(`*No spots saved yet.*`, ``);
   } else {
-    lines.push(
-      `| Pearl | Category | Neighborhood | Dwell | Notes | Map |`,
-      `| :--- | :--- | :--- | :--- | :--- | :--- |`
-    );
+    const byNeighborhood = new Map<string, typeof project.pearls>();
     for (const p of project.pearls) {
-      const url = buildSinglePinGoogleMapsUrl(
-        p.name,
-        p.lat,
-        p.lng,
-        p.neighborhood || project.destination
-      );
-      const safeSummary = p.summary.replace(/\|/g, "\\|").replace(/\n/g, " ");
-      lines.push(
-        `| **${p.name}** | ${p.category} | ${p.neighborhood} | ${p.estimatedDurationMins}m | ${safeSummary} | [Pin](${url}) |`
-      );
+      const hood = p.neighborhood?.trim() || project.destination;
+      const list = byNeighborhood.get(hood) || [];
+      list.push(p);
+      byNeighborhood.set(hood, list);
     }
-    lines.push(``);
+
+    for (const [hood, hoodPearls] of Array.from(byNeighborhood.entries())) {
+      lines.push(`### ${hood}`, ``);
+      for (const p of hoodPearls) {
+        const pinUrl = buildSinglePinGoogleMapsUrl(
+          p.name,
+          p.lat,
+          p.lng,
+          p.neighborhood || project.destination
+        );
+        const sourceUrl = p.sourceUrl || extractFirstUrl(p.sourceNote);
+        lines.push(
+          `- **[${p.name}](${pinUrl})** — *${p.category} · ~${p.estimatedDurationMins} mins*`,
+          `  - ${p.summary}`
+        );
+        if (p.vibeTags.length > 0) {
+          lines.push(`  - *Vibe:* ${p.vibeTags.join(" · ")}`);
+        }
+        if (p.sourceNote && !p.sourceNote.startsWith("http")) {
+          lines.push(`  - *Note:* ${p.sourceNote}`);
+        }
+        lines.push(
+          `  - *Links:* [Google Maps](${pinUrl})${
+            sourceUrl
+              ? ` · [${getSourceLinkLabel(sourceUrl)}](${sourceUrl})`
+              : ""
+          }`
+        );
+      }
+      lines.push(``);
+    }
   }
 
+  // Trip Canvas Freeform Notes & Sticky Notes
   if (
     project.canvas &&
     (project.canvas.content.trim() || project.canvas.stickyNotes.length > 0)
@@ -380,7 +449,7 @@ export function buildNotionMarkdown(project: TravelProject): string {
       lines.push(project.canvas.content.trim(), ``);
     }
     if (project.canvas.stickyNotes.length > 0) {
-      lines.push(`### Sticky Notes`, ``);
+      lines.push(`### Quick Sticky Notes`, ``);
       for (const note of project.canvas.stickyNotes) {
         lines.push(`- [${note.done ? "x" : " "}] ${note.text}`);
       }
@@ -391,6 +460,8 @@ export function buildNotionMarkdown(project: TravelProject): string {
   lines.push(`---`, `*Exported from perla*`);
   return lines.join("\n");
 }
+
+export const buildNotionMarkdown = buildTripMarkdown;
 
 /**
  * Opens a beautifully formatted printable journal page and triggers Save-as-PDF via browser print.

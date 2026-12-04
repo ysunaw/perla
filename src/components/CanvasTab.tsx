@@ -409,7 +409,7 @@ export function CanvasTab({
       {/* Subtle Paper Info */}
       <div className="flex items-center justify-center gap-1.5 text-[10px] text-plum-400">
         <Grid className="h-3 w-3" />
-        <span>Notes auto-save to your trip &amp; export with Notion / PDF</span>
+        <span>Notes auto-save to your trip &amp; export with Markdown / PDF</span>
       </div>
     </div>
   );

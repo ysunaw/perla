@@ -157,8 +157,8 @@ export function LaunchIntroPage({
               Drag, edit &amp; export
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
-              Weave relaxed or packed full-day plans, drag stops across days,
-              and export straight to Google Maps, Notion, or PDF.
+              Build relaxed or packed full-day plans, drag stops across days,
+              and export straight to Google Maps, Markdown, or PDF.
             </p>
           </div>
         </div>

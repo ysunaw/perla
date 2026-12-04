@@ -15,7 +15,7 @@ import {
 import { TravelProject } from "@/types/perla";
 import {
   buildGoogleMyMapsKml,
-  buildNotionMarkdown,
+  buildTripMarkdown,
   openPrintablePdfJournal,
 } from "@/lib/exportTrip";
 import { CityStampIcon } from "./CityStampIcon";
@@ -79,7 +79,7 @@ export function ExportTripModal({
   };
 
   const handleCopyMarkdown = async () => {
-    const md = buildNotionMarkdown(project);
+    const md = buildTripMarkdown(project);
     try {
       await navigator.clipboard.writeText(md);
       setCopiedMd(true);
@@ -90,12 +90,12 @@ export function ExportTripModal({
   };
 
   const handleDownloadMarkdown = () => {
-    const md = buildNotionMarkdown(project);
+    const md = buildTripMarkdown(project);
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${slug}-notion-itinerary.md`;
+    a.download = `${slug}-itinerary.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -261,16 +261,17 @@ export function ExportTripModal({
             )}
           </div>
 
-          {/* 2. Notion Markdown Export */}
+          {/* 2. Rich Markdown Export */}
           <div className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
             <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-plum">
               <FileText className="h-4 w-4 text-rose-accent" />
-              Notion Markdown (.md)
+              Markdown (.md)
             </div>
             <p className="text-xs leading-relaxed text-plum-600">
-              Clean Notion-formatted Markdown with your trip notes, hotel base,
-              day-by-day checklist, clickable pin links, Canvas notes, and full
-              Pearls table.
+              A complete, richly formatted Markdown version of your trip —
+              including full day-by-day itinerary details, spot descriptions,
+              transit notes, hotel base, clickable Google Maps links, and Canvas
+              notes.
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -282,12 +283,12 @@ export function ExportTripModal({
                 {copiedMd ? (
                   <>
                     <Check className="h-3.5 w-3.5" />
-                    Copied for Notion!
+                    Copied Markdown!
                   </>
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" />
-                    Copy Markdown for Notion
+                    Copy a Markdown version
                   </>
                 )}
               </button>
