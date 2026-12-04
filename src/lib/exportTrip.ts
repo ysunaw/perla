@@ -371,7 +371,24 @@ export function buildNotionMarkdown(project: TravelProject): string {
     lines.push(``);
   }
 
-  lines.push(`---`, `*Exported from PERLA Travel Journal*`);
+  if (
+    project.canvas &&
+    (project.canvas.content.trim() || project.canvas.stickyNotes.length > 0)
+  ) {
+    lines.push(`## Trip Canvas Notes`, ``);
+    if (project.canvas.content.trim()) {
+      lines.push(project.canvas.content.trim(), ``);
+    }
+    if (project.canvas.stickyNotes.length > 0) {
+      lines.push(`### Sticky Notes`, ``);
+      for (const note of project.canvas.stickyNotes) {
+        lines.push(`- [${note.done ? "x" : " "}] ${note.text}`);
+      }
+      lines.push(``);
+    }
+  }
+
+  lines.push(`---`, `*Exported from perla*`);
   return lines.join("\n");
 }
 
@@ -521,15 +538,81 @@ export function openPrintablePdfJournal(project: TravelProject): boolean {
       ${itineraryHtml}
       ${eventsHtml}
       ${pearlsHtml}
+      ${
+        project.canvas &&
+        (project.canvas.content.trim() || project.canvas.stickyNotes.length > 0)
+          ? `<section class="section">
+              <h2>Trip Canvas Notes</h2>
+              ${
+                project.canvas.content.trim()
+                  ? `<pre style="white-space:pre-wrap;font-family:inherit;font-size:13px;background:#FCF9F1;border:1px solid #E5DAC8;border-radius:12px;padding:14px;line-height:1.7">${escapeHtml(
+                      project.canvas.content.trim()
+                    )}</pre>`
+                  : ""
+              }
+              ${
+                project.canvas.stickyNotes.length > 0
+                  ? `<ul style="margin-top:10px;padding-left:18px;font-size:13px">${project.canvas.stickyNotes
+                      .map(
+                        (n) =>
+                          `<li>${n.done ? "☑ " : "☐ "}${escapeHtml(n.text)}</li>`
+                      )
+                      .join("")}</ul>`
+                  : ""
+              }
+            </section>`
+          : ""
+      }
     </div>
-    <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
   </body>
 </html>`;
 
-  const win = window.open("", "_blank", "noopener,noreferrer");
-  if (!win) return false;
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  return true;
+  // Use a hidden same-origin iframe so browser print-to-PDF always triggers reliably
+  // without ever being blocked by pop-up blockers or `noopener` returning null.
+  try {
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.setAttribute("aria-hidden", "true");
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      iframe.remove();
+      return false;
+    }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const win = iframe.contentWindow;
+    const cleanup = () => {
+      window.setTimeout(() => {
+        iframe.remove();
+      }, 1000);
+    };
+
+    win.addEventListener("afterprint", cleanup, { once: true });
+    window.setTimeout(() => {
+      try {
+        win.focus();
+        win.print();
+      } catch {
+        // ignore print errors
+      }
+      // Safety fallback cleanup in case afterprint doesn't fire
+      window.setTimeout(() => {
+        if (document.body.contains(iframe)) iframe.remove();
+      }, 60000);
+    }, 200);
+
+    return true;
+  } catch {
+    return false;
+  }
 }

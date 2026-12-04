@@ -99,7 +99,7 @@ export function LaunchIntroPage({
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-iris-grad px-6 py-3.5 text-sm font-semibold text-white shadow-soft-hover transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto"
           >
             <Compass className="h-4 w-4" />
-            <span>Walk me through creating a trip</span>
+            <span>Get started</span>
             <ArrowRight className="h-4 w-4" />
           </button>
 

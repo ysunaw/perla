@@ -164,6 +164,7 @@ function projectToSupabaseRow(userId: string, p: TravelProject) {
     itinerary: p.itinerary ?? null,
     timely_events: p.timelyEvents ?? null,
     recommendations: p.recommendations ?? null,
+    canvas: p.canvas ?? null,
     created_at: p.createdAt,
     updated_at: p.updatedAt,
   };
@@ -193,6 +194,7 @@ function supabaseRowToProject(row: Record<string, unknown>): TravelProject {
     timelyEvents: (row.timely_events as TravelProject["timelyEvents"]) ?? null,
     recommendations:
       (row.recommendations as TravelProject["recommendations"]) ?? null,
+    canvas: (row.canvas as TravelProject["canvas"]) ?? null,
     createdAt: String(row.created_at || new Date().toISOString()),
     updatedAt: String(row.updated_at || new Date().toISOString()),
   };

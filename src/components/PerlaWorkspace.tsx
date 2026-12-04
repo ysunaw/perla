@@ -19,6 +19,7 @@ import {
   Info,
   Map as MapIcon,
   MapPin,
+  NotebookPen,
   Route,
   Sparkles,
   User,
@@ -30,6 +31,7 @@ import type { MapFocusTarget } from "./LeafletMap";
 import { PearlsTab } from "./PearlsTab";
 import { ItineraryTab } from "./ItineraryTab";
 import { HiddenPearlsTab } from "./HiddenPearlsTab";
+import { CanvasTab } from "./CanvasTab";
 import { ProjectFormModal } from "./ProjectFormModal";
 import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
@@ -82,6 +84,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
     setProjectRecommendations,
     saveHiddenPearlToProject,
     setProjectHotel,
+    updateProjectCanvas,
     importProjects,
     upsertProject,
   } = useTravelProjects();
@@ -713,23 +716,23 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
           )}
         </header>
 
-        {/* Desktop 3-Tab Switcher (Mobile uses the thumb-friendly bottom app bar) */}
+        {/* Desktop 4-Tab Switcher (Mobile uses the thumb-friendly bottom app bar) */}
         <nav
           aria-label="perla workspace views"
-          className="hidden border-b border-lilac-200/80 bg-lilac-50 px-4 py-2.5 lg:block"
+          className="hidden border-b border-lilac-200/80 bg-lilac-50 px-3 py-2.5 lg:block"
         >
-          <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-lilac-200 bg-white p-1 shadow-soft-sm">
+          <div className="grid grid-cols-4 gap-1 rounded-2xl border border-lilac-200 bg-white p-1 shadow-soft-sm">
             <button
               type="button"
               onClick={() => setActiveTab("pearls")}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold transition ${
                 activeTab === "pearls"
                   ? "bg-lavender text-white shadow-soft-sm"
                   : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
               }`}
             >
               <Compass
-                className={`h-3.5 w-3.5 ${
+                className={`h-3.5 w-3.5 shrink-0 ${
                   activeTab === "pearls" ? "text-white" : "text-lavender"
                 }`}
               />
@@ -748,14 +751,14 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             <button
               type="button"
               onClick={() => setActiveTab("itinerary")}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+              className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold transition ${
                 activeTab === "itinerary"
                   ? "bg-rose-accent text-white shadow-soft-sm"
                   : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
               }`}
             >
               <Route
-                className={`h-3.5 w-3.5 ${
+                className={`h-3.5 w-3.5 shrink-0 ${
                   activeTab === "itinerary" ? "text-white" : "text-rose-accent"
                 }`}
               />
@@ -765,14 +768,27 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             <button
               type="button"
               onClick={() => setActiveTab("hidden")}
-              className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold whitespace-nowrap transition ${
+              className={`flex items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold whitespace-nowrap transition ${
                 activeTab === "hidden"
                   ? "bg-pearl-mist text-plum shadow-soft-sm"
                   : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5 shrink-0 text-lavender" />
+              <Sparkles className="h-3 w-3 shrink-0 text-lavender" />
               <span>Along Your Way</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("canvas")}
+              className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold transition ${
+                activeTab === "canvas"
+                  ? "bg-butter-soft text-butter-ink shadow-soft-sm"
+                  : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
+              }`}
+            >
+              <NotebookPen className="h-3.5 w-3.5 shrink-0 text-butter-ink" />
+              <span>Canvas</span>
             </button>
           </div>
         </nav>
@@ -842,6 +858,16 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               onAiModeDetected={setAiMode}
             />
           )}
+
+          {activeTab === "canvas" && (
+            <CanvasTab
+              projectBrief={projectBrief}
+              canvas={activeProject.canvas}
+              onChangeCanvas={(nextCanvas) =>
+                updateProjectCanvas(activeProject.id, nextCanvas)
+              }
+            />
+          )}
         </div>
       </aside>
 
@@ -903,23 +929,23 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
       {/* Mobile App Bottom Navigation Bar */}
       <nav
         aria-label="Mobile app navigation"
-        className="shrink-0 border-t border-lilac-200 bg-paper-cream/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-10px_rgba(38,22,62,0.12)] backdrop-blur-md lg:hidden"
+        className="shrink-0 border-t border-lilac-200 bg-paper-cream/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-10px_rgba(38,22,62,0.12)] backdrop-blur-md lg:hidden"
       >
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           <button
             type="button"
             onClick={() => {
               setActiveTab("pearls");
               setMobileView("plan");
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition ${
               mobileView === "plan" && activeTab === "pearls"
                 ? "bg-lavender text-white shadow-soft-sm"
                 : "text-plum-600"
             }`}
           >
             <Compass className="h-4 w-4" />
-            <span>Pearls ({activeProject.pearls.length})</span>
+            <span>Pearls</span>
           </button>
 
           <button
@@ -928,7 +954,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               setActiveTab("itinerary");
               setMobileView("plan");
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition ${
               mobileView === "plan" && activeTab === "itinerary"
                 ? "bg-rose-accent text-white shadow-soft-sm"
                 : "text-plum-600"
@@ -944,7 +970,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               setActiveTab("hidden");
               setMobileView("plan");
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1.5 text-[10px] font-semibold whitespace-nowrap transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl px-0.5 py-1.5 text-[9.5px] font-semibold whitespace-nowrap transition ${
               mobileView === "plan" && activeTab === "hidden"
                 ? "bg-pearl-mist text-plum shadow-soft-sm"
                 : "text-plum-600"
@@ -956,8 +982,24 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
 
           <button
             type="button"
+            onClick={() => {
+              setActiveTab("canvas");
+              setMobileView("plan");
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition ${
+              mobileView === "plan" && activeTab === "canvas"
+                ? "bg-butter-soft text-butter-ink shadow-soft-sm"
+                : "text-plum-600"
+            }`}
+          >
+            <NotebookPen className="h-4 w-4" />
+            <span>Canvas</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setMobileView("map")}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition ${
               mobileView === "map"
                 ? "bg-plum text-white shadow-soft-sm"
                 : "text-plum-600"
@@ -1003,6 +1045,19 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
         open={exportModalOpen}
         project={activeProject}
         onClose={() => setExportModalOpen(false)}
+        onSaveGoogleMapUrl={(url) => {
+          upsertProject(
+            {
+              ...activeProject,
+              googleMapUrl: url || undefined,
+              updatedAt: new Date().toISOString(),
+            },
+            false
+          );
+          showToast(
+            url ? "Saved Google Map link to this trip" : "Removed saved Google Map link"
+          );
+        }}
       />
 
       <AuthModal

@@ -146,6 +146,25 @@ export interface ProjectCollaborator {
   joinedAt: string;
 }
 
+export type CanvasPaperStyle = "lined" | "grid" | "blank";
+
+export type StickyNoteColor = "butter" | "rose" | "lilac" | "matcha" | "sky";
+
+export interface CanvasStickyNote {
+  id: string;
+  text: string;
+  color: StickyNoteColor;
+  done?: boolean;
+  createdAt: string;
+}
+
+export interface ProjectCanvas {
+  content: string;
+  paperStyle: CanvasPaperStyle;
+  stickyNotes: CanvasStickyNote[];
+  updatedAt: string;
+}
+
 export interface TravelProject extends ProjectBrief {
   id: string;
   shareId?: string;
@@ -161,6 +180,8 @@ export interface TravelProject extends ProjectBrief {
   itinerary: ItineraryPlan | null;
   timelyEvents?: TimelyEventsBundle | null;
   recommendations: RecommendationBundle | null;
+  canvas?: ProjectCanvas | null;
+  googleMapUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -196,7 +217,7 @@ export interface AgentChatMessage {
   createdAt: string;
 }
 
-export type ActiveTab = "pearls" | "itinerary" | "hidden";
+export type ActiveTab = "pearls" | "itinerary" | "hidden" | "canvas";
 
 // Vibrant yet harmonious cool editorial route day palette
 export const DAY_COLORS = [

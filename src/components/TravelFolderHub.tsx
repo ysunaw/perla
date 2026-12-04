@@ -610,6 +610,16 @@ export function TravelFolderHub() {
         open={Boolean(exportProject)}
         project={exportProject}
         onClose={() => setExportProject(null)}
+        onSaveGoogleMapUrl={(url) => {
+          if (!exportProject) return;
+          const updated = {
+            ...exportProject,
+            googleMapUrl: url || undefined,
+            updatedAt: new Date().toISOString(),
+          };
+          upsertProject(updated, false);
+          setExportProject(updated);
+        }}
       />
 
       <AuthModal

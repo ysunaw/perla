@@ -1,19 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Check,
   Copy,
   Download,
   ExternalLink,
   FileText,
+  Link2,
   Map,
   Printer,
   X,
 } from "lucide-react";
 import { TravelProject } from "@/types/perla";
 import {
-  buildGoogleMapsTripUrl,
   buildGoogleMyMapsKml,
   buildNotionMarkdown,
   openPrintablePdfJournal,
@@ -24,34 +24,37 @@ interface ExportTripModalProps {
   open: boolean;
   project: TravelProject | null;
   onClose: () => void;
+  onSaveGoogleMapUrl?: (url: string) => void;
 }
 
 export function ExportTripModal({
   open,
   project,
   onClose,
+  onSaveGoogleMapUrl,
 }: ExportTripModalProps) {
-  const [copiedMap, setCopiedMap] = useState(false);
   const [copiedMd, setCopiedMd] = useState(false);
+  const [kmlDownloaded, setKmlDownloaded] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [savedMapDraft, setSavedMapDraft] = useState("");
+  const [savedMapToast, setSavedMapToast] = useState(false);
+
+  useEffect(() => {
+    if (open && project) {
+      setSavedMapDraft(project.googleMapUrl || "");
+      setPdfNotice(null);
+      setKmlDownloaded(false);
+      setSavedMapToast(false);
+    }
+  }, [open, project]);
 
   if (!open || !project) return null;
 
-  const googleMapsUrl = buildGoogleMapsTripUrl(project);
-  const slug = project.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "perla-trip";
-
-  const handleCopyMapUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(googleMapsUrl);
-      setCopiedMap(true);
-      window.setTimeout(() => setCopiedMap(false), 2400);
-    } catch {
-      window.prompt("Copy Google Maps link:", googleMapsUrl);
-    }
-  };
+  const slug =
+    project.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "perla-trip";
 
   const handleDownloadKml = () => {
     const kml = buildGoogleMyMapsKml(project);
@@ -64,6 +67,15 @@ export function ExportTripModal({
     a.download = `${slug}-google-mymaps.kml`;
     a.click();
     URL.revokeObjectURL(url);
+    setKmlDownloaded(true);
+  };
+
+  const handleSaveCustomMapLink = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSaveGoogleMapUrl) return;
+    onSaveGoogleMapUrl(savedMapDraft.trim());
+    setSavedMapToast(true);
+    window.setTimeout(() => setSavedMapToast(false), 2400);
   };
 
   const handleCopyMarkdown = async () => {
@@ -91,9 +103,11 @@ export function ExportTripModal({
   const handleExportPdf = () => {
     const ok = openPrintablePdfJournal(project);
     if (!ok) {
-      setPdfNotice("Please allow pop-ups to open the print-to-PDF view.");
+      setPdfNotice(
+        "Could not open the print dialog in this browser. Try downloading Markdown or printing from a standard tab."
+      );
     } else {
-      setPdfNotice(null);
+      setPdfNotice("Print dialog opened — choose “Save as PDF” as the destination.");
     }
   };
 
@@ -118,9 +132,9 @@ export function ExportTripModal({
             </span>
             <div>
               <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-plum-600">
-                Export Travel Plan
+                Export Trip
               </span>
-              <h2 className="font-display text-xl font-semibold text-plum">
+              <h2 className="font-display text-2xl font-normal text-plum">
                 {project.name}
               </h2>
             </div>
@@ -137,91 +151,114 @@ export function ExportTripModal({
         </div>
 
         <div className="space-y-4 p-6">
-          {/* 1. Google Maps Export (Live Link + KML with all pin descriptions) */}
+          {/* 1. Permanent Custom Google Map (.kml + Google My Maps) */}
           <div className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
             <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-plum">
               <Map className="h-4 w-4 text-lavender" />
-              Google Maps (All Pins + Descriptions)
+              Permanent Google Map (.kml with All Pins &amp; Descriptions)
             </div>
-            <p className="font-hand text-[15px] leading-snug text-plum-700">
-              Open a live multi-pin route directly in Google Maps, or download a{" "}
-              <span className="font-sans text-xs font-bold text-plum">.kml</span>{" "}
-              file to import into Google My Maps with every Pearl’s full description &amp; hotel base saved!
+            <p className="text-xs leading-relaxed text-plum-600">
+              Create a permanent saved Google Map containing your{" "}
+              <strong className="text-plum">Hotel Base</strong>, all{" "}
+              <strong className="text-plum">{project.pearls.length} Pearls</strong>,
+              and <strong className="text-plum">Timely Events</strong> with full
+              descriptions — accessible right inside the Google Maps mobile app (
+              <em>You → Maps</em>).
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              <a
-                href={googleMapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-bold text-white shadow-soft-sm transition hover:brightness-105"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open in Google Maps
-              </a>
+            <ol className="mt-3 space-y-2 rounded-2xl border border-lilac-100 bg-paper-cream p-3 text-xs text-plum-700">
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-lavender font-mono text-[10px] font-bold text-white">
+                  1
+                </span>
+                <span>
+                  Download your <code className="rounded bg-white px-1 font-mono text-[11px]">.kml</code> file below.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-lavender font-mono text-[10px] font-bold text-white">
+                  2
+                </span>
+                <span>
+                  Open <strong className="text-plum">Google My Maps</strong>, click{" "}
+                  <strong className="text-plum">Import</strong>, and drop the{" "}
+                  <code className="rounded bg-white px-1 font-mono text-[11px]">.kml</code> file to create your permanent pin map.
+                </span>
+              </li>
+            </ol>
 
+            <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={handleCopyMapUrl}
-                className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-lilac-50 px-3.5 py-2 text-xs font-bold text-plum transition hover:border-lavender hover:bg-lilac-100"
+                onClick={handleDownloadKml}
+                className="inline-flex items-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105"
               >
-                {copiedMap ? (
+                {kmlDownloaded ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-matcha-ink" />
-                    Copied Link
+                    <Check className="h-3.5 w-3.5" />
+                    Downloaded .kml!
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5 text-lavender" />
-                    Copy Map Link
+                    <Download className="h-3.5 w-3.5" />
+                    1. Download .kml (All Pins)
                   </>
                 )}
               </button>
 
-              <button
-                type="button"
-                onClick={handleDownloadKml}
-                className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-3.5 py-2 text-xs font-bold text-plum transition hover:border-lavender hover:bg-lilac-50"
+              <a
+                href="https://www.google.com/maps/d/u/0/create"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-4 py-2 text-xs font-semibold text-plum transition hover:border-lavender hover:bg-lilac-50"
               >
-                <Download className="h-3.5 w-3.5 text-rose-accent" />
-                Download .kml (Descriptions)
-              </button>
+                <ExternalLink className="h-3.5 w-3.5 text-lavender" />
+                2. Create New Google My Map
+              </a>
             </div>
 
-            {project.itinerary && project.itinerary.days.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-lilac-100 pt-2.5">
-                <span className="text-[11px] font-semibold text-plum-600">
-                  Per-day Google Maps:
-                </span>
-                {project.itinerary.days.map((day) => (
-                  <a
-                    key={day.dayNumber}
-                    href={buildGoogleMapsTripUrl(project, day)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-0.5 font-mono text-[10px] font-medium text-plum hover:border-lavender hover:bg-lilac-100"
-                  >
-                    Day {day.dayNumber}
-                    <ExternalLink className="h-2.5 w-2.5 text-lavender" />
-                  </a>
-                ))}
-              </div>
-            )}
-
-            <p className="mt-2 text-[11px] text-plum-600">
-              Want a permanent custom Google Map with every description? Import
-              the <code className="rounded bg-lilac-50 px-1 font-mono">.kml</code>{" "}
-              at{" "}
-              <a
-                href="https://www.google.com/maps/d/"
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-lavender underline"
+            {/* Attach Your Own Google Map Link to this Trip */}
+            {onSaveGoogleMapUrl && (
+              <form
+                onSubmit={handleSaveCustomMapLink}
+                className="mt-3.5 border-t border-lilac-100 pt-3"
               >
-                mymaps.google.com
-              </a>
-              .
-            </p>
+                <label
+                  htmlFor="saved-gmap-url"
+                  className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-plum-700"
+                >
+                  <Link2 className="h-3 w-3 text-lavender" />
+                  Attach your Google My Map or Saved List link to this trip
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="saved-gmap-url"
+                    type="url"
+                    value={savedMapDraft}
+                    onChange={(e) => setSavedMapDraft(e.target.value)}
+                    placeholder="https://www.google.com/maps/d/edit?mid=... or maps.app.goo.gl/..."
+                    className="flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="shrink-0 rounded-xl bg-plum px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-lavender"
+                  >
+                    {savedMapToast ? "Saved!" : "Save Link"}
+                  </button>
+                </div>
+                {project.googleMapUrl && (
+                  <a
+                    href={project.googleMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-lavender hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Open your saved Google Map
+                  </a>
+                )}
+              </form>
+            )}
           </div>
 
           {/* 2. Notion Markdown Export */}
@@ -231,9 +268,9 @@ export function ExportTripModal({
               Notion Markdown (.md)
             </div>
             <p className="text-xs leading-relaxed text-plum-600">
-              Clean Notion-formatted Markdown with your trip brief, hotel base,
-              day-by-day checklist timeline, clickable Google Map links, timely
-              exhibitions, and a full Pearls table.
+              Clean Notion-formatted Markdown with your trip notes, hotel base,
+              day-by-day checklist, clickable pin links, Canvas notes, and full
+              Pearls table.
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -270,11 +307,11 @@ export function ExportTripModal({
           <div className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
             <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-plum">
               <Printer className="h-4 w-4 text-lavender" />
-              Printable PDF Travel Journal
+              Printable PDF Booklet
             </div>
             <p className="text-xs leading-relaxed text-plum-600">
-              Opens a clean, print-styled itinerary booklet ready to save as a
-              PDF for offline flight reading or sharing.
+              Opens your browser print sheet styled as a clean trip booklet —
+              pick <strong>Save as PDF</strong> for offline reading or sharing.
             </p>
 
             <div className="mt-3">
@@ -284,12 +321,12 @@ export function ExportTripModal({
                 className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-pearl-mist px-4 py-2 text-xs font-bold text-plum shadow-soft-sm transition hover:border-lavender hover:brightness-98"
               >
                 <Printer className="h-3.5 w-3.5 text-lavender" />
-                Export Printable PDF
+                Print / Save as PDF
               </button>
             </div>
 
             {pdfNotice && (
-              <p className="mt-2 text-xs font-semibold text-rose-ink">
+              <p className="mt-2 text-xs font-medium text-plum-700">
                 {pdfNotice}
               </p>
             )}

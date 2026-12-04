@@ -9,6 +9,7 @@ import {
   Pearl,
   ProjectAccent,
   ProjectBrief,
+  ProjectCanvas,
   RecommendationBundle,
   TimelyEvent,
   TimelyEventsBundle,
@@ -394,6 +395,21 @@ export function useTravelProjects() {
     [persist]
   );
 
+  const updateProjectCanvas = useCallback(
+    (projectId: string, canvas: ProjectCanvas) => {
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? { ...proj, canvas, updatedAt: new Date().toISOString() }
+              : proj
+          ),
+        { changedProjectId: projectId }
+      );
+    },
+    [persist]
+  );
+
   const resetAllProjects = useCallback(() => {
     const fresh = SEED_TRAVEL_PROJECTS.map((p) => ({ ...p }));
     if (user) {
@@ -462,6 +478,7 @@ export function useTravelProjects() {
     setProjectRecommendations,
     saveHiddenPearlToProject,
     setProjectHotel,
+    updateProjectCanvas,
     resetAllProjects,
     importProjects,
     upsertProject,
