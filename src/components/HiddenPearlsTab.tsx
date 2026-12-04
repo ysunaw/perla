@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  BedDouble,
   Clock,
   Compass,
   Footprints,
@@ -18,6 +19,7 @@ import {
   RecommendationBundle,
 } from "@/types/perla";
 import { recommendAlongWayApi } from "@/lib/apiClient";
+import { formatDistanceFromHotel } from "@/lib/urlResolver";
 
 interface HiddenPearlsTabProps {
   projectBrief: ProjectBrief;
@@ -42,6 +44,18 @@ export function HiddenPearlsTab({
 }: HiddenPearlsTabProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const sortedHiddenPearls = useMemo(() => {
+    if (!recommendations?.hiddenPearls) return [];
+    const list = [...recommendations.hiddenPearls];
+    if (!projectBrief.hotel) return list;
+    const hotel = projectBrief.hotel;
+    return list.sort(
+      (a, b) =>
+        formatDistanceFromHotel(hotel, a).km -
+        formatDistanceFromHotel(hotel, b).km
+    );
+  }, [recommendations?.hiddenPearls, projectBrief.hotel]);
 
   const handleDiscover = async () => {
     if (pearls.length === 0 || isLoading) return;
@@ -209,8 +223,11 @@ export function HiddenPearlsTab({
               </button>
             </div>
           ) : (
-            recommendations.hiddenPearls.map((hidden) => {
+            sortedHiddenPearls.map((hidden) => {
               const isSelected = selectedHiddenId === hidden.id;
+              const hotelProx = projectBrief.hotel
+                ? formatDistanceFromHotel(projectBrief.hotel, hidden)
+                : null;
               return (
                 <div
                   key={hidden.id}
@@ -251,12 +268,26 @@ export function HiddenPearlsTab({
                     </span>
                   </div>
 
-                  {hidden.alongTheWayNote && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-matcha-soft/75 px-2.5 py-0.5 text-[11px] font-medium text-matcha-ink">
-                      <Footprints className="h-3 w-3 shrink-0" />
-                      <span>{hidden.alongTheWayNote}</span>
-                    </div>
-                  )}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {hotelProx && projectBrief.hotel && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          hotelProx.isWalkable
+                            ? "bg-butter-soft text-butter-ink"
+                            : "bg-lilac-100 text-plum-700"
+                        }`}
+                      >
+                        <BedDouble className="h-3 w-3 shrink-0" />
+                        <span>{hotelProx.label}</span>
+                      </span>
+                    )}
+                    {hidden.alongTheWayNote && (
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-matcha-soft/75 px-2.5 py-0.5 text-[11px] font-medium text-matcha-ink">
+                        <Footprints className="h-3 w-3 shrink-0" />
+                        <span>{hidden.alongTheWayNote}</span>
+                      </div>
+                    )}
+                  </div>
 
                   <p className="mt-2 text-xs leading-relaxed text-plum-700">
                     {hidden.summary}

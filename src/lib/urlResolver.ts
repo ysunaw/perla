@@ -255,3 +255,113 @@ export async function geocodePlaceName(
     return null;
   }
 }
+
+/**
+ * Live multi-result place / hotel search via OpenStreetMap Nominatim (works in browser & server).
+ */
+export async function searchPlaces(
+  query: string,
+  cityContext?: string,
+  limit = 5
+): Promise<ResolvedPlaceHint[]> {
+  const cleanQuery = query.trim();
+  if (cleanQuery.length < 2) return [];
+
+  const fullQuery =
+    cityContext &&
+    !cleanQuery.toLowerCase().includes(cityContext.split(",")[0].toLowerCase())
+      ? `${cleanQuery}, ${cityContext}`
+      : cleanQuery;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=${limit}&q=${encodeURIComponent(
+      fullQuery
+    )}`;
+
+    const headers: Record<string, string> = {
+      "Accept-Language": "en",
+    };
+    if (typeof window === "undefined") {
+      headers["User-Agent"] =
+        "PERLA-Travel-Journal/1.0 (https://github.com/ysunaw/perla)";
+    }
+
+    const res = await fetch(url, { signal: controller.signal, headers });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const rows = (await res.json()) as Array<{
+      lat: string;
+      lon: string;
+      name?: string;
+      display_name?: string;
+      address?: Record<string, string>;
+    }>;
+
+    return rows
+      .map((row) => {
+        const lat = Number(row.lat);
+        const lng = Number(row.lon);
+        if (!isValidCoord(lat, lng)) return null;
+        const addr = row.address || {};
+        const neighborhood =
+          addr.neighbourhood ||
+          addr.suburb ||
+          addr.quarter ||
+          addr.city_district ||
+          addr.borough ||
+          addr.city ||
+          addr.town;
+        return {
+          name:
+            row.name ||
+            row.display_name?.split(",")[0]?.trim() ||
+            cleanQuery,
+          lat,
+          lng,
+          neighborhood,
+          address: row.display_name,
+        } as ResolvedPlaceHint;
+      })
+      .filter((item): item is ResolvedPlaceHint => item !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function haversineDistanceKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number }
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+export function formatDistanceFromHotel(
+  hotel: { name: string; lat: number; lng: number },
+  spot: { lat: number; lng: number }
+): { km: number; label: string; isWalkable: boolean } {
+  const km = haversineDistanceKm(hotel, spot);
+  if (km < 1.35) {
+    const mins = Math.max(2, Math.round(km * 13));
+    return {
+      km,
+      label: `~${mins} min walk from hotel`,
+      isWalkable: true,
+    };
+  }
+  const transitMins = Math.max(8, Math.round(km * 4 + 6));
+  return {
+    km,
+    label: `~${transitMins} min (${km.toFixed(1)} km) from hotel`,
+    isWalkable: false,
+  };
+}

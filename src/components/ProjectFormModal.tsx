@@ -30,6 +30,11 @@ import {
   resolveCityStampId,
 } from "./CityStampIcon";
 import { askTravelAgentApi } from "@/lib/apiClient";
+import {
+  extractUrlFromText,
+  ResolvedPlaceHint,
+  searchPlaces,
+} from "@/lib/urlResolver";
 import { DateRangePicker } from "./DateRangePicker";
 
 const ACCENT_OPTIONS: ProjectAccent[] = [
@@ -68,6 +73,10 @@ export function ProjectFormModal({
   const [hotelNotes, setHotelNotes] = useState("");
   const [pinnedHotel, setPinnedHotel] = useState<HotelStay | null>(null);
   const [isFindingHotel, setIsFindingHotel] = useState(false);
+  const [hotelSuggestions, setHotelSuggestions] = useState<ResolvedPlaceHint[]>(
+    []
+  );
+  const [hotelError, setHotelError] = useState<string | null>(null);
   const [instructions, setInstructions] = useState("");
   const [accent, setAccent] = useState<ProjectAccent>("violet");
   const [stampId, setStampId] = useState<CityStampId>("oyster");
@@ -124,7 +133,54 @@ export function ProjectFormModal({
     setStampId(inferred);
   }, [destination, name, open, manuallyPickedStamp]);
 
+  // Live hotel autocomplete search via OpenStreetMap Nominatim
+  useEffect(() => {
+    if (!open) {
+      setHotelSuggestions([]);
+      setHotelError(null);
+      return;
+    }
+    const q = hotelQuery.trim();
+    if (
+      q.length < 3 ||
+      extractUrlFromText(q) ||
+      (pinnedHotel && pinnedHotel.name.toLowerCase() === q.toLowerCase())
+    ) {
+      setHotelSuggestions([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const results = await searchPlaces(q, destination || undefined, 5);
+      if (!cancelled) {
+        setHotelSuggestions(results);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, hotelQuery, destination, pinnedHotel]);
+
   if (!open) return null;
+
+  const selectHotelSuggestion = (item: ResolvedPlaceHint) => {
+    if (item.lat === undefined || item.lng === undefined) return;
+    const resolved: HotelStay = {
+      name: item.name || hotelQuery.trim(),
+      neighborhood: item.neighborhood || destination.split(",")[0] || "",
+      address: item.address,
+      lat: item.lat,
+      lng: item.lng,
+      notes: hotelNotes.trim() || undefined,
+    };
+    setPinnedHotel(resolved);
+    setHotelQuery(resolved.name);
+    setHotelSuggestions([]);
+    setHotelError(null);
+  };
 
   const resolveHotelFromQuery = async (
     queryText: string
@@ -132,7 +188,31 @@ export function ProjectFormModal({
     const q = queryText.trim();
     if (!q) return null;
     setIsFindingHotel(true);
+    setHotelError(null);
+    setHotelSuggestions([]);
     try {
+      const hasUrl = Boolean(extractUrlFromText(q));
+
+      // For plain hotel names, hit live Nominatim search first so any real hotel resolves accurately
+      if (!hasUrl) {
+        const directMatches = await searchPlaces(q, destination || undefined, 3);
+        const top = directMatches[0];
+        if (top && top.lat !== undefined && top.lng !== undefined) {
+          const resolved: HotelStay = {
+            name: top.name || q,
+            neighborhood: top.neighborhood || destination.split(",")[0] || "",
+            address: top.address,
+            lat: top.lat,
+            lng: top.lng,
+            notes: hotelNotes.trim() || undefined,
+          };
+          setPinnedHotel(resolved);
+          setHotelQuery(resolved.name);
+          return resolved;
+        }
+      }
+
+      // For pasted Google Maps links (including maps.app.goo.gl) or fallback AI resolution
       const data = await askTravelAgentApi({
         message: `My hotel is ${q}`,
         history: [],
@@ -155,6 +235,12 @@ export function ProjectFormModal({
         setHotelQuery(resolved.name);
         return resolved;
       }
+      setHotelError(
+        "Couldn't find that hotel yet — try adding the city name or pasting its Google Maps link."
+      );
+      return null;
+    } catch {
+      setHotelError("Hotel lookup timed out — please try again.");
       return null;
     } finally {
       setIsFindingHotel(false);
@@ -382,32 +468,74 @@ export function ProjectFormModal({
               )}
             </div>
             <p className="mb-2 text-[11px] text-plum-600">
-              Pin where you’re staying so PERLA recommends nearby gems and
-              prioritizes convenient routes.
+              Search any hotel name or paste a Google Maps link — perla dynamically
+              updates distances, routes, and nearby picks around it.
             </p>
-            <div className="flex gap-2">
-              <input
-                id="proj-hotel"
-                type="text"
-                value={hotelQuery}
-                onChange={(e) => setHotelQuery(e.target.value)}
-                placeholder="e.g. TRUNK Hotel Shibuya, or paste a Maps link"
-                className="flex-1 rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handlePinHotel}
-                disabled={!hotelQuery.trim() || isFindingHotel}
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-plum px-3 py-2 text-xs font-bold text-white transition hover:bg-lavender disabled:opacity-45"
-              >
-                {isFindingHotel ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <MapPin className="h-3.5 w-3.5" />
-                )}
-                Pin Hotel
-              </button>
+            <div className="relative">
+              <div className="flex gap-2">
+                <input
+                  id="proj-hotel"
+                  type="text"
+                  value={hotelQuery}
+                  onChange={(e) => {
+                    setHotelQuery(e.target.value);
+                    setHotelError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handlePinHotel();
+                    }
+                  }}
+                  placeholder="Type a hotel name (e.g. Park Hyatt Tokyo) or paste a Maps link"
+                  className="flex-1 rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handlePinHotel}
+                  disabled={!hotelQuery.trim() || isFindingHotel}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-plum px-3 py-2 text-xs font-bold text-white transition hover:bg-lavender disabled:opacity-45"
+                >
+                  {isFindingHotel ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <MapPin className="h-3.5 w-3.5" />
+                  )}
+                  Pin Hotel
+                </button>
+              </div>
+
+              {/* Live Autocomplete Dropdown */}
+              {hotelSuggestions.length > 0 && (
+                <div className="mt-1.5 overflow-hidden rounded-2xl border border-lilac-200 bg-white shadow-soft">
+                  {hotelSuggestions.map((item, idx) => (
+                    <button
+                      key={`${item.name}-${idx}`}
+                      type="button"
+                      onClick={() => selectHotelSuggestion(item)}
+                      className="flex w-full items-start gap-2 border-b border-lilac-100 px-3 py-2 text-left transition last:border-b-0 hover:bg-lilac-50"
+                    >
+                      <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lavender" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-plum">
+                          {item.name}
+                        </p>
+                        {item.address && (
+                          <p className="truncate text-[10px] text-plum-500">
+                            {item.address}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
+            {hotelError && (
+              <p className="mt-1.5 text-[11px] font-medium text-rose-ink">
+                {hotelError}
+              </p>
+            )}
             {pinnedHotel && (
               <div className="mt-2 space-y-1.5">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-matcha-ink">

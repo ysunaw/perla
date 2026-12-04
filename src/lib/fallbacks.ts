@@ -1068,7 +1068,7 @@ export function fallbackResearchTimelyEvents(
 
 const KNOWN_HOTELS: { keywords: string[]; hotel: HotelStay }[] = [
   {
-    keywords: ["trunk", "shibuya"],
+    keywords: ["trunk(hotel)", "trunk hotel"],
     hotel: {
       name: "TRUNK(HOTEL) CAT STREET",
       neighborhood: "Shibuya / Jingumae",
@@ -1079,7 +1079,7 @@ const KNOWN_HOTELS: { keywords: string[]; hotel: HotelStay }[] = [
     },
   },
   {
-    keywords: ["hoshinoya", "otemachi"],
+    keywords: ["hoshinoya tokyo", "hoshinoya"],
     hotel: {
       name: "HOSHINOYA Tokyo",
       neighborhood: "Otemachi",
@@ -1090,7 +1090,7 @@ const KNOWN_HOTELS: { keywords: string[]; hotel: HotelStay }[] = [
     },
   },
   {
-    keywords: ["aoyama", "grand", "bellustar", "shinjuku"],
+    keywords: ["aoyama grand"],
     hotel: {
       name: "The Aoyama Grand Hotel",
       neighborhood: "Gaienmae / Aoyama",
@@ -1101,7 +1101,7 @@ const KNOWN_HOTELS: { keywords: string[]; hotel: HotelStay }[] = [
     },
   },
   {
-    keywords: ["ryse", "hongdae", "seoul"],
+    keywords: ["ryse"],
     hotel: {
       name: "RYSE, Autograph Collection",
       neighborhood: "Hongdae, Seoul",
@@ -1111,7 +1111,7 @@ const KNOWN_HOTELS: { keywords: string[]; hotel: HotelStay }[] = [
     },
   },
   {
-    keywords: ["alma", "lisbon", "chiado", "bairo", "bairro"],
+    keywords: ["almalusa"],
     hotel: {
       name: "AlmaLusa Baixa / Chiado",
       neighborhood: "Baixa / Chiado, Lisbon",
@@ -1231,7 +1231,7 @@ export function fallbackTravelAgent(
   }
 
   return {
-    reply: `I'm your **PERLA Travel Agent** for **${brief?.name || dest}**! Paste any Google Maps link or IG caption to pin it right onto the map, tell me your hotel (e.g. *"Staying at TRUNK Hotel Shibuya"*), or ask for spots near your hotel, rainy-day backups, or transit tips.`,
+    reply: `I'm **Perla Assistant** for **${brief?.name || dest}**! Paste any Google Maps link or IG caption to pin it right onto the map, tell me your hotel (e.g. *"Staying at Park Hyatt Tokyo"*), or ask for spots near your hotel, rainy-day backups, or transit tips.`,
     intent: "answer" as const,
     suggestedPearls: [],
     detectedHotel: null,

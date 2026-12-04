@@ -99,29 +99,47 @@ export async function POST(request: Request) {
         projectBrief
       );
 
-      // Enhance demo hotel with real URL or Nominatim geocoded coordinates
+      // Enhance demo hotel with real URL or Nominatim geocoded coordinates from the raw user query
       if (demo.detectedHotel) {
+        const rawHotelQuery = message
+          .replace(/^(my hotel is|i'?m staying at|staying at|set hotel to|hotel:)\s*/i, "")
+          .replace(/https?:\/\/[^\s]+/gi, "")
+          .trim();
+
         if (urlHint?.lat !== undefined && urlHint?.lng !== undefined) {
           demo.detectedHotel = {
             ...demo.detectedHotel,
-            name: urlHint.name || demo.detectedHotel.name,
+            name: urlHint.name || rawHotelQuery || demo.detectedHotel.name,
             lat: urlHint.lat,
             lng: urlHint.lng,
             neighborhood: urlHint.neighborhood || demo.detectedHotel.neighborhood,
           };
         } else {
-          const geo = await geocodePlaceName(demo.detectedHotel.name, cityHint);
+          const geo = await geocodePlaceName(
+            urlHint?.name || rawHotelQuery || demo.detectedHotel.name,
+            cityHint
+          );
           if (geo?.lat !== undefined && geo?.lng !== undefined) {
             demo.detectedHotel = {
               ...demo.detectedHotel,
-              name: geo.name || demo.detectedHotel.name,
+              name: geo.name || rawHotelQuery || demo.detectedHotel.name,
               lat: geo.lat,
               lng: geo.lng,
               neighborhood: geo.neighborhood || demo.detectedHotel.neighborhood,
               address: geo.address || demo.detectedHotel.address,
             };
+          } else if (rawHotelQuery) {
+            demo.detectedHotel = {
+              ...demo.detectedHotel,
+              name: rawHotelQuery,
+            };
           }
         }
+        demo.reply = `Got it! I pinned **${demo.detectedHotel.name}**${
+          demo.detectedHotel.neighborhood
+            ? ` (${demo.detectedHotel.neighborhood})`
+            : ""
+        } as your home base and updated distances across your trip.`;
       }
 
       // Enhance demo added spot with real URL or Nominatim coordinates

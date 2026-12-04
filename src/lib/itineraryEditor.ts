@@ -84,6 +84,19 @@ export function recalculateDay(
   };
 }
 
+/**
+ * Dynamically updates every day's morning hop & transit notes whenever the Hotel Base changes.
+ */
+export function reanchorItineraryWithHotel(
+  plan: ItineraryPlan,
+  hotel?: HotelStay | null
+): ItineraryPlan {
+  return {
+    ...plan,
+    days: plan.days.map((day) => recalculateDay(day, plan.pace, hotel)),
+  };
+}
+
 export function pearlToItineraryStop(pearl: Pearl): ItineraryStop {
   return {
     pearlId: pearl.id,

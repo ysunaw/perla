@@ -35,6 +35,8 @@ import { ExportTripModal } from "./ExportTripModal";
 import { HoveringTravelAgent } from "./HoveringTravelAgent";
 import { DateRangePicker } from "./DateRangePicker";
 import { buildSinglePinGoogleMapsUrl } from "@/lib/exportTrip";
+import { reanchorItineraryWithHotel } from "@/lib/itineraryEditor";
+import { recommendAlongWayApi } from "@/lib/apiClient";
 import {
   CreateProjectInput,
   useTravelProjects,
@@ -183,27 +185,100 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
     [project, saveTimelyEventToProject, showToast]
   );
 
+  const syncWorkspaceToHotel = useCallback(
+    (
+      nextHotel: HotelStay | null,
+      updatedBriefOverride?: Partial<CreateProjectInput>
+    ) => {
+      if (!project) return;
+
+      // 1. Fly map immediately to the new hotel pin
+      if (nextHotel) {
+        setFocusTarget({
+          id: "hotel-base",
+          lat: nextHotel.lat,
+          lng: nextHotel.lng,
+          kind: "hotel",
+          nonce: Date.now(),
+        });
+      }
+
+      // 2. Dynamically re-anchor existing itinerary day starts & transit times from new hotel
+      if (project.itinerary) {
+        const reanchored = reanchorItineraryWithHotel(
+          project.itinerary,
+          nextHotel
+        );
+        setProjectItinerary(project.id, reanchored);
+      }
+
+      // 3. Dynamically refresh Along Way recommendations around the new hotel
+      if (project.pearls.length > 0) {
+        const nextBrief = {
+          name: updatedBriefOverride?.name ?? project.name,
+          destination: updatedBriefOverride?.destination ?? project.destination,
+          placesToGo: updatedBriefOverride?.placesToGo ?? project.placesToGo,
+          dateMode: updatedBriefOverride?.dateMode ?? project.dateMode,
+          startDate: updatedBriefOverride?.startDate ?? project.startDate,
+          endDate: updatedBriefOverride?.endDate ?? project.endDate,
+          flexibleDays:
+            updatedBriefOverride?.flexibleDays ?? project.flexibleDays,
+          flexibleWindow:
+            updatedBriefOverride?.flexibleWindow ?? project.flexibleWindow,
+          hotel: nextHotel,
+          instructions:
+            updatedBriefOverride?.instructions ?? project.instructions,
+        };
+        recommendAlongWayApi({
+          pearls: project.pearls,
+          projectBrief: nextBrief,
+        })
+          .then((res) => {
+            if (res.recommendations) {
+              setProjectRecommendations(project.id, res.recommendations);
+            }
+          })
+          .catch(() => {
+            // Keep existing recommendations if offline
+          });
+      }
+    },
+    [project, setProjectItinerary, setProjectRecommendations]
+  );
+
   const handleUpdateBrief = (values: CreateProjectInput) => {
     if (!project) return;
+    const prevHotelKey = project.hotel
+      ? `${project.hotel.name}|${project.hotel.lat}|${project.hotel.lng}`
+      : "";
+    const nextHotel = values.hotel || null;
+    const nextHotelKey = nextHotel
+      ? `${nextHotel.name}|${nextHotel.lat}|${nextHotel.lng}`
+      : "";
+
     updateProjectBrief(project.id, values);
     setEditModalOpen(false);
-    showToast("Updated trip brief, hotel & dates");
+
+    if (prevHotelKey !== nextHotelKey) {
+      syncWorkspaceToHotel(nextHotel, values);
+      showToast(
+        nextHotel
+          ? `Pinned ${nextHotel.name} — updated routes & nearby picks`
+          : "Cleared hotel base & updated routes"
+      );
+    } else {
+      showToast("Updated trip brief & dates");
+    }
   };
 
   const handleSetHotelFromAgent = useCallback(
     (hotel: HotelStay) => {
       if (!project) return;
       setProjectHotel(project.id, hotel);
-      setFocusTarget({
-        id: "hotel-base",
-        lat: hotel.lat,
-        lng: hotel.lng,
-        kind: "hotel",
-        nonce: Date.now(),
-      });
-      showToast(`Pinned hotel base: ${hotel.name}`);
+      syncWorkspaceToHotel(hotel);
+      showToast(`Pinned ${hotel.name} — updated routes & nearby picks`);
     },
-    [project, setProjectHotel, showToast]
+    [project, setProjectHotel, syncWorkspaceToHotel, showToast]
   );
 
   if (hydrated && !project) {
