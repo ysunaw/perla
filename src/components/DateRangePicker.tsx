@@ -21,7 +21,6 @@ const FLEXIBLE_WINDOWS = [
   "Spring 2027",
 ];
 
-const QUICK_FLEX_DAYS = [2, 3, 4, 5, 7, 10];
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 function toIsoDate(year: number, monthIndex: number, day: number): string {
@@ -316,53 +315,54 @@ export function DateRangePicker({
       ) : (
         <div className="space-y-3">
           <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-plum-700">
-                How many days do you plan to be there?
-              </span>
-              <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-medium text-lavender-700">
-                {value.flexibleDays} {value.flexibleDays === 1 ? "day" : "days"}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {QUICK_FLEX_DAYS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() =>
+            <label
+              htmlFor="perla-flexible-days-input"
+              className="mb-1.5 block text-[11px] font-semibold text-plum-700"
+            >
+              How many days do you plan to be there?
+            </label>
+            <div className="relative flex items-center">
+              <input
+                id="perla-flexible-days-input"
+                type="number"
+                min={1}
+                max={30}
+                inputMode="numeric"
+                value={value.flexibleDays || ""}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") {
                     onChange({
                       ...value,
                       dateMode: "flexible",
-                      flexibleDays: d,
-                    })
+                      flexibleDays: 0,
+                    });
+                    return;
                   }
-                  className={`rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
-                    value.flexibleDays === d
-                      ? "border-lavender bg-lavender text-white shadow-soft-sm"
-                      : "border-lilac-200 bg-white text-plum-700 hover:border-lavender"
-                  }`}
-                >
-                  {d}d
-                </button>
-              ))}
-              <select
-                aria-label="Exact number of flexible days"
-                value={value.flexibleDays}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    dateMode: "flexible",
-                    flexibleDays: Number(e.target.value),
-                  })
-                }
-                className="rounded-full border border-lilac-200 bg-white px-3 py-1 font-mono text-xs text-plum focus:border-lavender focus:outline-none"
-              >
-                {Array.from({ length: 14 }, (_, i) => i + 1).map((d) => (
-                  <option key={d} value={d}>
-                    {d} {d === 1 ? "day" : "days"}
-                  </option>
-                ))}
-              </select>
+                  const parsed = Math.max(1, Math.min(30, Math.floor(Number(raw))));
+                  if (!Number.isNaN(parsed)) {
+                    onChange({
+                      ...value,
+                      dateMode: "flexible",
+                      flexibleDays: parsed,
+                    });
+                  }
+                }}
+                onBlur={() => {
+                  if (!value.flexibleDays || value.flexibleDays < 1) {
+                    onChange({
+                      ...value,
+                      dateMode: "flexible",
+                      flexibleDays: 4,
+                    });
+                  }
+                }}
+                placeholder="e.g. 5"
+                className="w-full rounded-xl border border-lilac-200 bg-white py-2 pl-3 pr-14 font-mono text-xs font-medium text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/15"
+              />
+              <span className="pointer-events-none absolute right-3 text-xs font-medium text-plum-500">
+                {value.flexibleDays === 1 ? "day" : "days"}
+              </span>
             </div>
           </div>
 
@@ -395,7 +395,12 @@ export function DateRangePicker({
         <div className="mt-3 flex justify-end">
           <button
             type="button"
-            onClick={onDone}
+            onClick={() => {
+              if (value.dateMode === "flexible" && (!value.flexibleDays || value.flexibleDays < 1)) {
+                onChange({ ...value, flexibleDays: 4 });
+              }
+              onDone();
+            }}
             className="rounded-full bg-plum px-4 py-1.5 text-[11px] font-semibold text-white transition hover:bg-lavender"
           >
             Apply Dates
