@@ -712,10 +712,14 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             </div>
           )}
 
-          {/* Hotel Base Bar (Click to fly, open Google Maps, or change hotel) */}
-          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-lilac-200/80 bg-butter-soft/45 px-3 py-1.5">
+          {/* Hotel Base Bar — Vintage Hotel Key-Tag Strip */}
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-dashed border-butter-ink/30 bg-butter-soft/45 px-3 py-1.5">
             {activeProject.hotel ? (
               <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-butter-ink/35 bg-white shadow-inner"
+                />
                 <button
                   type="button"
                   onClick={() =>
@@ -756,6 +760,10 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               </div>
             ) : (
               <span className="flex items-center gap-1.5 text-[11px] font-medium text-plum-600">
+                <span
+                  aria-hidden="true"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full border border-butter-ink/35 bg-white shadow-inner"
+                />
                 <BedDouble className="h-3.5 w-3.5 text-butter-ink" />
                 Add hotel to prioritize nearby spots
               </span>
@@ -769,15 +777,19 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             </button>
           </div>
 
-          {/* Collapsible High-Level Brief & Places Drawer */}
+          {/* Collapsible High-Level Brief & Places Drawer — Taped Index Card */}
           {briefExpanded && (
-            <div className="mt-3 rounded-2xl border border-lilac-200 bg-paper-warm p-3">
-              <p className="font-hand text-[15px] leading-snug text-plum-800">
+            <div className="relative mt-4 rounded-2xl border border-dashed border-lilac-300 bg-paper-warm p-3.5 pt-4 shadow-soft-sm">
+              <span
+                aria-hidden="true"
+                className="perla-washi-lilac pointer-events-none absolute -top-2 left-1/2 h-3.5 w-16 -translate-x-1/2 -rotate-1"
+              />
+              <p className="font-pearl text-[18px] italic leading-snug text-plum-800">
                 {activeProject.instructions ||
                   "No high-level notes yet — tap edit to add your trip brief~"}
               </p>
               {activeProject.placesToGo && (
-                <p className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold text-lavender-700">
+                <p className="mt-2 flex items-start gap-1.5 border-t border-dashed border-lilac-200 pt-2 text-[11px] font-semibold text-lavender-700">
                   <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{activeProject.placesToGo}</span>
                 </p>

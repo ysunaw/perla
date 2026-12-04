@@ -271,11 +271,15 @@ export function PearlsTab({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Shuck a Spot Smart Paste Card */}
+      {/* Shuck a Spot Smart Paste Card — Taped Journal Clipping */}
       <form
         onSubmit={handleShuck}
-        className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft"
+        className="relative mt-1 rounded-2xl border border-lilac-200 bg-white p-4 pt-5 shadow-soft"
       >
+        <span
+          aria-hidden="true"
+          className="perla-washi-lilac pointer-events-none absolute -top-2 left-6 h-4 w-16 -rotate-2"
+        />
         <div className="mb-2 flex items-center justify-between">
           <label
             htmlFor="shuck-input"
@@ -408,7 +412,7 @@ export function PearlsTab({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {filteredPearls.map((pearl) => {
+          {filteredPearls.map((pearl, pearlIdx) => {
             const isSelected = selectedPearlId === pearl.id;
             const isEditing = editingId === pearl.id && editDraft !== null;
 
@@ -567,9 +571,19 @@ export function PearlsTab({
                     : "border-lilac-200 bg-white/95 shadow-soft-sm hover:border-lilac-300 hover:shadow-soft"
                 }`}
               >
+                {/* Tiny notched ribbon bookmark when selected */}
+                {isSelected && (
+                  <span
+                    aria-hidden="true"
+                    className="perla-bookmark-ribbon pointer-events-none absolute -top-[1px] right-4 h-5 w-2.5 bg-lavender shadow-sm"
+                  />
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-medium text-plum-400">
+                        #{String(pearlIdx + 1).padStart(2, "0")}
+                      </span>
                       <span
                         className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getCategoryPillStyle(
                           pearl.category

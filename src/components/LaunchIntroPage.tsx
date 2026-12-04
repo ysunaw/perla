@@ -112,9 +112,13 @@ export function LaunchIntroPage({
           </button>
         </div>
 
-        {/* 3 Minimalist Feature Preview Cards */}
-        <div className="mt-12 grid w-full max-w-4xl grid-cols-1 gap-4 text-left sm:grid-cols-3">
-          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 shadow-soft backdrop-blur-sm">
+        {/* 3 Minimalist Feature Preview Cards taped like journal clippings */}
+        <div className="mt-12 grid w-full max-w-4xl grid-cols-1 gap-5 text-left sm:grid-cols-3">
+          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 pt-6 shadow-soft backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5">
+            <span
+              aria-hidden="true"
+              className="perla-washi-lilac pointer-events-none absolute -top-2.5 left-7 h-4 w-20 -rotate-2"
+            />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-lilac-100 text-lavender">
               <MapPin className="h-4 w-4" />
             </span>
@@ -130,7 +134,11 @@ export function LaunchIntroPage({
             </p>
           </div>
 
-          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 shadow-soft backdrop-blur-sm">
+          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 pt-6 shadow-soft backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5">
+            <span
+              aria-hidden="true"
+              className="perla-washi-butter pointer-events-none absolute -top-2.5 left-1/2 h-4 w-20 -translate-x-1/2 rotate-1"
+            />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-butter-soft text-butter-ink">
               <BedDouble className="h-4 w-4" />
             </span>
@@ -146,7 +154,11 @@ export function LaunchIntroPage({
             </p>
           </div>
 
-          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 shadow-soft backdrop-blur-sm">
+          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 pt-6 shadow-soft backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5">
+            <span
+              aria-hidden="true"
+              className="perla-washi-rose pointer-events-none absolute -top-2.5 right-7 h-4 w-20 rotate-2"
+            />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-rose-soft text-rose-ink">
               <Route className="h-4 w-4" />
             </span>
@@ -164,9 +176,13 @@ export function LaunchIntroPage({
         </div>
       </main>
 
-      {/* Subtle Footer */}
-      <footer className="mx-auto flex w-full max-w-6xl items-center justify-center px-6 py-5 text-[11px] text-plum-400">
-        <span>perla · the world is your oyster</span>
+      {/* Subtle Stationery Footer */}
+      <footer className="mx-auto flex w-full max-w-6xl items-center justify-center gap-2.5 px-6 py-5 text-[11px] text-plum-400">
+        <span className="h-px w-8 border-t border-dashed border-lilac-300" />
+        <span className="font-mono text-[10px] tracking-wider">
+          perla · the world is your oyster
+        </span>
+        <span className="h-px w-8 border-t border-dashed border-lilac-300" />
       </footer>
     </div>
   );

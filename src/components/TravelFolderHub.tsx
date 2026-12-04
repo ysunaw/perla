@@ -560,8 +560,8 @@ export function TravelFolderHub() {
                       )}
                     </div>
 
-                    {/* Soft Footer Row */}
-                    <div className="flex items-center justify-between border-t border-lilac-100 pt-3.5">
+                    {/* Soft Footer Row with Journal Stitch Line */}
+                    <div className="flex items-center justify-between border-t border-dashed border-lilac-200/90 pt-3.5">
                       <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-plum-700">
                         <span className="rounded-full border border-lilac-200 bg-pearl-mist px-2.5 py-0.5 font-medium">
                           {project.pearls.length}{" "}

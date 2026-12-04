@@ -218,11 +218,16 @@ export function HoveringTravelAgent({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] hidden w-[345px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-lilac-300 bg-white/96 font-sans shadow-soft-hover backdrop-blur-md sm:w-[372px] lg:flex"
+      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] hidden w-[345px] max-w-[calc(100vw-2rem)] flex-col rounded-3xl border border-lilac-300 bg-white/96 font-sans shadow-soft-hover backdrop-blur-md sm:w-[372px] lg:flex"
       aria-label="Perla Assistant"
     >
+      {/* Peeking Washi Tape Accent */}
+      <span
+        aria-hidden="true"
+        className="perla-washi-lilac pointer-events-none absolute -top-2 left-1/2 z-10 h-4 w-16 -translate-x-1/2 -rotate-1"
+      />
       {/* Classic Clean Assistant Header */}
-      <div className="flex items-center justify-between border-b border-lilac-200 bg-lilac-100/80 px-4 py-3">
+      <div className="flex items-center justify-between rounded-t-3xl border-b border-dashed border-lilac-200 bg-lilac-100/80 px-4 py-3">
         <div className="flex items-center gap-2.5">
           <PerlaLogo size={28} />
           <div>
@@ -251,7 +256,7 @@ export function HoveringTravelAgent({
       {/* Chat Thread */}
       <div
         ref={scrollRef}
-        className="perla-scroll flex-1 space-y-3 overflow-y-auto bg-paper-cream/60 px-3.5 py-3"
+        className="perla-scroll perla-dotgrid flex-1 space-y-3 overflow-y-auto bg-paper-cream/70 px-3.5 py-3"
       >
         {messages.map((msg) => {
           const isUser = msg.role === "user";
@@ -378,7 +383,7 @@ export function HoveringTravelAgent({
           e.preventDefault();
           sendMessage();
         }}
-        className="flex items-end gap-2 border-t border-lilac-200 bg-white p-3"
+        className="flex items-end gap-2 rounded-b-3xl border-t border-lilac-200 bg-white p-3"
       >
         <textarea
           rows={2}

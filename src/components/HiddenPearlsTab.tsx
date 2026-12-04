@@ -83,11 +83,15 @@ export function HiddenPearlsTab({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Soft Iridescent Pearl-Mist Taste Card with Washi Tape */}
-      <div className="relative overflow-hidden rounded-3xl border border-lilac-200 bg-pearl-mist p-5 shadow-soft">
+      {/* Soft Iridescent Pearl-Mist Taste Card with Peeking Washi Tape */}
+      <div className="relative mt-1 rounded-3xl border border-lilac-200 bg-pearl-mist p-5 pt-6 shadow-soft">
         <span
           aria-hidden="true"
-          className="perla-washi-matcha pointer-events-none absolute -top-2 right-8 h-4 w-16 rotate-2 rounded-sm"
+          className="perla-washi-lilac pointer-events-none absolute -top-2 right-8 h-4 w-16 rotate-2"
+        />
+        <span
+          aria-hidden="true"
+          className="perla-washi-butter pointer-events-none absolute -top-2 left-8 h-3.5 w-12 -rotate-3 opacity-85"
         />
         <div className="mb-2 flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-0.5 text-[11px] font-semibold text-lavender-700 shadow-soft-sm">
@@ -302,7 +306,7 @@ export function HiddenPearlsTab({
                     {hidden.whyYouWillLoveIt}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-dashed border-lilac-200/90 pt-3">
                     <div className="flex flex-wrap gap-1">
                       {hidden.vibeTags.slice(0, 3).map((tag) => (
                         <span
