@@ -6,6 +6,11 @@ import {
 } from "@/lib/schemas";
 import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
 import { fallbackExtractPearl } from "@/lib/fallbacks";
+import {
+  extractUrlFromText,
+  geocodePlaceName,
+  resolvePastedUrl,
+} from "@/lib/urlResolver";
 
 const extractResponseSchema: Schema = {
   type: Type.OBJECT,
@@ -67,9 +72,38 @@ export async function POST(request: Request) {
     const { text, contextCity, projectBrief } = parsedReq.data;
     const cityHint = projectBrief?.destination || contextCity;
 
+    // Resolve shortened Maps/social links and geocode real coordinates server-side
+    const pastedUrl = extractUrlFromText(text);
+    const urlHint = pastedUrl ? await resolvePastedUrl(pastedUrl) : null;
+
     if (!isGeminiConfigured()) {
-      const demoPearl = fallbackExtractPearl(text, cityHint);
-      const validated = ExtractedPearlSchema.parse(demoPearl);
+      const demoPearl = fallbackExtractPearl(
+        urlHint?.name ? `${urlHint.name} ${text}` : text,
+        cityHint
+      );
+
+      let lat = urlHint?.lat ?? demoPearl.lat;
+      let lng = urlHint?.lng ?? demoPearl.lng;
+      let name = urlHint?.name || demoPearl.name;
+      let neighborhood = urlHint?.neighborhood || demoPearl.neighborhood;
+
+      // If no exact coords came from the URL, try live Nominatim geocoding
+      if (urlHint?.lat === undefined) {
+        const geo = await geocodePlaceName(name, cityHint);
+        if (geo?.lat !== undefined && geo?.lng !== undefined) {
+          lat = geo.lat;
+          lng = geo.lng;
+          if (geo.neighborhood) neighborhood = geo.neighborhood;
+        }
+      }
+
+      const validated = ExtractedPearlSchema.parse({
+        ...demoPearl,
+        name,
+        lat,
+        lng,
+        neighborhood,
+      });
       return NextResponse.json({
         pearl: validated,
         aiMode: "demo",
@@ -80,10 +114,14 @@ export async function POST(request: Request) {
       ? `\nTrip Project Context: "${projectBrief.name || ""}" in ${projectBrief.destination || cityHint || "unknown"}${projectBrief.placesToGo ? ` (areas: ${projectBrief.placesToGo})` : ""}${projectBrief.instructions ? `\nTraveler Brief: ${projectBrief.instructions}` : ""}`
       : "";
 
+    const resolvedContext = urlHint
+      ? `\nResolved Link Metadata: ${JSON.stringify(urlHint)}`
+      : "";
+
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are PERLA, a sharp cultural travel curator who transforms Google Maps URLs, Instagram/TikTok captions, blog snippets, or raw notes into a single structured travel place ('Pearl'). Always return accurate real-world WGS84 coordinates (lat, lng) for the place.",
-      prompt: `Extract a structured Pearl from this traveler input${cityHint ? ` (destination context: ${cityHint})` : ""}:${briefContext}\n\n"""\n${text}\n"""`,
+        "You are PERLA, a sharp cultural travel curator who transforms Google Maps URLs, Instagram/TikTok captions, blog snippets, or raw notes into a single structured travel place ('Pearl'). Always return accurate real-world WGS84 coordinates (lat, lng) — prefer Resolved Link Metadata coordinates when provided.",
+      prompt: `Extract a structured Pearl from this traveler input${cityHint ? ` (destination context: ${cityHint})` : ""}:${briefContext}${resolvedContext}\n\n"""\n${text}\n"""`,
       responseSchema: extractResponseSchema,
       temperature: 0.25,
     });

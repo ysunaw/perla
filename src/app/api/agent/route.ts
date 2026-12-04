@@ -4,6 +4,11 @@ import { AgentRequestSchema, AgentResponseSchema } from "@/lib/schemas";
 import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
 import { fallbackTravelAgent } from "@/lib/fallbacks";
 import { formatDateRange } from "@/types/perla";
+import {
+  extractUrlFromText,
+  geocodePlaceName,
+  resolvePastedUrl,
+} from "@/lib/urlResolver";
 
 const agentResponseSchema: Schema = {
   type: Type.OBJECT,
@@ -81,13 +86,68 @@ export async function POST(request: Request) {
     }
 
     const { message, history, pearls, projectBrief } = parsedReq.data;
+    const cityHint = projectBrief?.destination;
+
+    // Resolve any pasted URL (including shortened maps.app.goo.gl links)
+    const pastedUrl = extractUrlFromText(message);
+    const urlHint = pastedUrl ? await resolvePastedUrl(pastedUrl) : null;
 
     if (!isGeminiConfigured()) {
       const demo = fallbackTravelAgent(
-        message,
+        urlHint?.name ? `${message} (${urlHint.name})` : message,
         pearls.map((p) => ({ ...p, createdAt: "" })),
         projectBrief
       );
+
+      // Enhance demo hotel with real URL or Nominatim geocoded coordinates
+      if (demo.detectedHotel) {
+        if (urlHint?.lat !== undefined && urlHint?.lng !== undefined) {
+          demo.detectedHotel = {
+            ...demo.detectedHotel,
+            name: urlHint.name || demo.detectedHotel.name,
+            lat: urlHint.lat,
+            lng: urlHint.lng,
+            neighborhood: urlHint.neighborhood || demo.detectedHotel.neighborhood,
+          };
+        } else {
+          const geo = await geocodePlaceName(demo.detectedHotel.name, cityHint);
+          if (geo?.lat !== undefined && geo?.lng !== undefined) {
+            demo.detectedHotel = {
+              ...demo.detectedHotel,
+              name: geo.name || demo.detectedHotel.name,
+              lat: geo.lat,
+              lng: geo.lng,
+              neighborhood: geo.neighborhood || demo.detectedHotel.neighborhood,
+              address: geo.address || demo.detectedHotel.address,
+            };
+          }
+        }
+      }
+
+      // Enhance demo added spot with real URL or Nominatim coordinates
+      if (demo.intent === "add_spots" && demo.suggestedPearls.length > 0) {
+        const first = demo.suggestedPearls[0];
+        if (urlHint?.lat !== undefined && urlHint?.lng !== undefined) {
+          demo.suggestedPearls[0] = {
+            ...first,
+            name: urlHint.name || first.name,
+            lat: urlHint.lat,
+            lng: urlHint.lng,
+            neighborhood: urlHint.neighborhood || first.neighborhood,
+          };
+        } else {
+          const geo = await geocodePlaceName(first.name, cityHint);
+          if (geo?.lat !== undefined && geo?.lng !== undefined) {
+            demo.suggestedPearls[0] = {
+              ...first,
+              lat: geo.lat,
+              lng: geo.lng,
+              neighborhood: geo.neighborhood || first.neighborhood,
+            };
+          }
+        }
+      }
+
       return NextResponse.json({
         ...demo,
         aiMode: "demo" as const,
@@ -111,16 +171,20 @@ export async function POST(request: Request) {
       .map((h) => `${h.role === "user" ? "Traveler" : "PERLA"}: ${h.content}`)
       .join("\n");
 
+    const resolvedContext = urlHint
+      ? `\nResolved Link Metadata: ${JSON.stringify(urlHint)}`
+      : "";
+
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are PERLA Agent, a warm, sharp, hovering travel concierge sitting beside the traveler's interactive map. You can: (1) smart-parse pasted Google Maps URLs, IG/TikTok captions, or spot notes into structured Pearls (set intent='add_spots' and populate suggestedPearls with accurate WGS84 coordinates); (2) detect when the user shares their hotel/accommodation (set intent='set_hotel' and populate detectedHotel with real coordinates); (3) recommend convenient spots near their hotel or along their saved neighborhoods (set intent='recommend' and populate suggestedPearls); or (4) answer trip, transit, food, or rainy-day questions concisely (intent='answer'). Always prioritize convenience to their hotel when a hotel is set.",
+        "You are Perla Assistant, a calm, sharp, classic travel concierge hovering beside the traveler's interactive map. You can: (1) smart-parse pasted Google Maps URLs, IG/TikTok captions, or spot notes into structured Pearls (set intent='add_spots' and populate suggestedPearls with accurate WGS84 coordinates — prefer Resolved Link Metadata coordinates when provided); (2) detect when the user shares their hotel/accommodation (set intent='set_hotel' and populate detectedHotel with real coordinates); (3) recommend convenient spots near their hotel or along their saved neighborhoods (set intent='recommend' and populate suggestedPearls); or (4) answer trip, transit, food, or rainy-day questions concisely (intent='answer'). Always prioritize convenience to their hotel when a hotel is set.",
       prompt: `Trip Context:
 - Project: ${projectBrief?.name || "Travel Plan"}
 - Destination: ${projectBrief?.destination || "Unknown"}
 - Dates: ${dateLabel}
 - Hotel Base: ${hotelLine}
 - High-Level Brief: ${projectBrief?.instructions || "None"}
-- Saved Pearls (${pearls.length}): ${pearls.map((p) => `${p.name} (${p.neighborhood}, ${p.category})`).join("; ") || "None yet"}
+- Saved Pearls (${pearls.length}): ${pearls.map((p) => `${p.name} (${p.neighborhood}, ${p.category})`).join("; ") || "None yet"}${resolvedContext}
 
 ${recentChat ? `Recent conversation:\n${recentChat}\n\n` : ""}New traveler message:
 """

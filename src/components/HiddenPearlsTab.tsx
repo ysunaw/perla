@@ -241,7 +241,7 @@ export function HiddenPearlsTab({
                           {hidden.neighborhood}
                         </span>
                       </div>
-                      <h4 className="font-display text-base font-medium text-plum transition-colors group-hover:text-lavender-700">
+                      <h4 className="font-pearl text-[22px] font-semibold leading-tight text-plum transition-colors group-hover:text-lavender-700">
                         {hidden.name}
                       </h4>
                     </div>

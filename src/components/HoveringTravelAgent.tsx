@@ -43,7 +43,7 @@ function renderBoldInline(text: string): React.ReactNode {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={idx} className="font-bold text-plum">
+        <strong key={idx} className="font-semibold text-plum">
           {part.slice(2, -2)}
         </strong>
       );
@@ -52,6 +52,10 @@ function renderBoldInline(text: string): React.ReactNode {
   });
 }
 
+/**
+ * Classic, clean Perla Assistant floating on the right side of the map.
+ * Wired to POST /api/agent (with live URL resolution, hotel detection, & Gemini AI).
+ */
 export function HoveringTravelAgent({
   projectBrief,
   pearls,
@@ -66,9 +70,9 @@ export function HoveringTravelAgent({
   const [addedNames, setAddedNames] = useState<Set<string>>(new Set());
   const [messages, setMessages] = useState<AgentChatMessage[]>([
     {
-      id: "welcome-agent",
+      id: "welcome-assistant",
       role: "assistant",
-      content: `Hi! I'm your **Perla Agent** for **${projectBrief.name}**. Paste any Google Maps link or IG caption to pin it straight onto the map, tell me your hotel, or ask for nearby gems & transit tips!`,
+      content: `Hi! I'm **Perla Assistant** for **${projectBrief.name}**. Paste any Google Maps or IG link to pin it onto the map, share your hotel name or link, or ask for nearby spots and transit advice.`,
       createdAt: new Date().toISOString(),
     },
   ]);
@@ -80,7 +84,7 @@ export function HoveringTravelAgent({
       {
         id: `welcome-${projectBrief.name}`,
         role: "assistant",
-        content: `Hi! I'm your **Perla Agent** for **${projectBrief.name}**. Paste any link/caption to shuck & pin it, drop your hotel name (e.g. *"Staying at TRUNK Hotel Shibuya"*), or ask for convenient spots nearby!`,
+        content: `Hi! I'm **Perla Assistant** for **${projectBrief.name}**. Paste any Maps or IG link to pin it, set your hotel (e.g. "Staying at TRUNK Hotel Shibuya"), or ask for convenient spots nearby.`,
         createdAt: new Date().toISOString(),
       },
     ]);
@@ -96,7 +100,7 @@ export function HoveringTravelAgent({
   const handleAddSuggested = (spot: AgentSuggestedPearl) => {
     const created = onAddPearl({
       ...spot,
-      sourceNote: "Added via Perla Hovering Agent",
+      sourceNote: "Added via Perla Assistant",
     });
     setAddedNames((prev) => new Set(prev).add(spot.name.toLowerCase()));
     onSelectPearl(created);
@@ -136,7 +140,6 @@ export function HoveringTravelAgent({
 
       const autoAddedNames: string[] = [];
 
-      // Auto-add spots when user smart-pasted a link or asked to add
       if (
         data.intent === "add_spots" &&
         Array.isArray(data.suggestedPearls) &&
@@ -145,7 +148,7 @@ export function HoveringTravelAgent({
         for (const spot of data.suggestedPearls as AgentSuggestedPearl[]) {
           const created = onAddPearl({
             ...spot,
-            sourceNote: `Smart-pasted via Perla Agent`,
+            sourceNote: "Smart-pasted via Perla Assistant",
             sourceUrl: extractFirstUrl(text),
           });
           autoAddedNames.push(spot.name);
@@ -154,7 +157,6 @@ export function HoveringTravelAgent({
         }
       }
 
-      // Auto-pin hotel when user tells the agent where they're staying
       if (data.intent === "set_hotel" && data.detectedHotel) {
         onSetHotel(data.detectedHotel);
       }
@@ -180,7 +182,7 @@ export function HoveringTravelAgent({
           content:
             err instanceof Error
               ? err.message
-              : "Oops — I couldn't reach the agent API right now.",
+              : "Could not reach Perla Assistant right now.",
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -191,22 +193,22 @@ export function HoveringTravelAgent({
 
   if (!open) {
     return (
-      <div className="pointer-events-none absolute right-4 top-16 z-[550] flex flex-col items-end">
+      <div className="pointer-events-none absolute right-4 top-16 z-[550] flex flex-col items-end font-sans">
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Open Perla Hovering Travel Agent"
-          className="pointer-events-auto group flex items-center gap-2.5 rounded-full border border-lilac-300 bg-paper-cream/95 py-2 pl-2.5 pr-4 shadow-soft-hover backdrop-blur-md transition hover:-translate-y-0.5 hover:border-lavender"
+          aria-label="Open Perla Assistant"
+          className="pointer-events-auto group flex items-center gap-2.5 rounded-full border border-lilac-300 bg-white/95 py-2 pl-2.5 pr-4 shadow-soft-hover backdrop-blur-md transition hover:-translate-y-0.5 hover:border-lavender"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-iris-grad text-white shadow-soft-sm transition-transform group-hover:scale-105">
             <Sparkles className="h-4 w-4" />
           </span>
           <div className="text-left">
-            <p className="font-display text-xs font-semibold leading-tight text-plum">
-              Perla Agent
+            <p className="text-xs font-semibold tracking-tight text-plum">
+              Perla Assistant
             </p>
-            <p className="font-hand text-[12px] leading-none text-plum-600">
-              smart-paste &amp; ask~
+            <p className="text-[10px] font-medium text-plum-600">
+              Smart paste &amp; trip help
             </p>
           </div>
         </button>
@@ -216,22 +218,22 @@ export function HoveringTravelAgent({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] flex w-[345px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-lilac-300 bg-paper-cream/95 shadow-soft-hover backdrop-blur-md sm:w-[370px]"
-      aria-label="Perla Hovering Smart Travel Agent"
+      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] flex w-[345px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-lilac-300 bg-white/96 font-sans shadow-soft-hover backdrop-blur-md sm:w-[372px]"
+      aria-label="Perla Assistant"
     >
-      {/* Agent Header */}
-      <div className="flex items-center justify-between border-b border-lilac-200 bg-pearl-mist px-4 py-3">
+      {/* Classic Clean Assistant Header */}
+      <div className="flex items-center justify-between border-b border-lilac-200 bg-lilac-100/80 px-4 py-3">
         <div className="flex items-center gap-2.5">
           <PerlaLogo size={28} />
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="font-display text-sm font-semibold text-plum">
-                Perla Travel Agent
+              <h3 className="text-sm font-semibold tracking-tight text-plum">
+                Perla Assistant
               </h3>
               <span className="h-2 w-2 rounded-full bg-matcha-ink/70" />
             </div>
-            <p className="font-hand text-[12px] leading-none text-plum-700">
-              paste links, set hotel, or ask anything
+            <p className="text-[11px] text-plum-600">
+              Paste links, set hotel, or ask anything
             </p>
           </div>
         </div>
@@ -239,8 +241,8 @@ export function HoveringTravelAgent({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="Minimize travel agent"
-          className="flex h-7 w-7 items-center justify-center rounded-full bg-white/85 text-plum transition hover:bg-white"
+          aria-label="Minimize Perla Assistant"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-plum shadow-soft-sm transition hover:bg-lilac-50"
         >
           <Minimize2 className="h-3.5 w-3.5" />
         </button>
@@ -249,7 +251,7 @@ export function HoveringTravelAgent({
       {/* Chat Thread */}
       <div
         ref={scrollRef}
-        className="perla-scroll flex-1 space-y-3 overflow-y-auto px-3.5 py-3"
+        className="perla-scroll flex-1 space-y-3 overflow-y-auto bg-paper-cream/60 px-3.5 py-3"
       >
         {messages.map((msg) => {
           const isUser = msg.role === "user";
@@ -259,7 +261,7 @@ export function HoveringTravelAgent({
               className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
             >
               <div
-                className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-soft-sm ${
+                className={`max-w-[90%] break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-soft-sm ${
                   isUser
                     ? "rounded-br-md bg-lavender text-white"
                     : "rounded-bl-md border border-lilac-200 bg-white text-plum-800"
@@ -268,13 +270,12 @@ export function HoveringTravelAgent({
                 {renderBoldInline(msg.content)}
               </div>
 
-              {/* Auto-added confirmation badges */}
               {msg.autoAddedNames && msg.autoAddedNames.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {msg.autoAddedNames.map((name) => (
                     <span
                       key={name}
-                      className="inline-flex items-center gap-1 rounded-full bg-matcha-soft px-2.5 py-0.5 text-[10px] font-bold text-matcha-ink"
+                      className="inline-flex items-center gap-1 rounded-full bg-matcha-soft px-2.5 py-0.5 text-[10px] font-semibold text-matcha-ink"
                     >
                       <Check className="h-3 w-3" />
                       Pinned {name}
@@ -283,15 +284,13 @@ export function HoveringTravelAgent({
                 </div>
               )}
 
-              {/* Auto-pinned Hotel badge */}
               {msg.detectedHotel && (
-                <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-butter-soft px-2.5 py-1 text-[10px] font-bold text-butter-ink">
+                <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-butter-soft px-2.5 py-1 text-[10px] font-semibold text-butter-ink">
                   <BedDouble className="h-3 w-3" />
                   Hotel Base: {msg.detectedHotel.name}
                 </div>
               )}
 
-              {/* Actionable Suggested Pearl Cards */}
               {msg.suggestedPearls && msg.suggestedPearls.length > 0 && (
                 <div className="mt-2 flex w-full flex-col gap-2">
                   {msg.suggestedPearls.map((spot) => {
@@ -303,11 +302,11 @@ export function HoveringTravelAgent({
                     return (
                       <div
                         key={spot.name}
-                        className="rounded-2xl border border-lilac-200 bg-paper-warm p-2.5 shadow-soft-sm"
+                        className="rounded-2xl border border-lilac-200 bg-white p-2.5 shadow-soft-sm"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="font-display text-xs font-semibold text-plum">
+                            <p className="text-xs font-semibold text-plum">
                               {spot.name}
                             </p>
                             <p className="flex items-center gap-1 text-[10px] text-plum-600">
@@ -319,7 +318,7 @@ export function HoveringTravelAgent({
                             type="button"
                             disabled={alreadyAdded}
                             onClick={() => handleAddSuggested(spot)}
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
                               alreadyAdded
                                 ? "bg-matcha-soft text-matcha-ink"
                                 : "bg-lavender text-white hover:bg-lavender-700"
@@ -353,20 +352,20 @@ export function HoveringTravelAgent({
         {isThinking && (
           <div className="flex items-center gap-2 rounded-2xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum-600">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-lavender" />
-            <span>Perla Agent is checking your map…</span>
+            <span>Perla Assistant is thinking…</span>
           </div>
         )}
       </div>
 
       {/* Quick Prompt Chips */}
-      <div className="flex gap-1.5 overflow-x-auto border-t border-lilac-100 bg-paper-warm/80 px-3 py-2">
+      <div className="flex gap-1.5 overflow-x-auto border-t border-lilac-100 bg-lilac-50/70 px-3 py-2">
         {QUICK_PROMPTS.map((qp) => (
           <button
             key={qp}
             type="button"
             onClick={() => sendMessage(qp)}
             disabled={isThinking}
-            className="shrink-0 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 disabled:opacity-50"
+            className="shrink-0 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100 disabled:opacity-50"
           >
             {qp}
           </button>
@@ -392,12 +391,12 @@ export function HoveringTravelAgent({
             }
           }}
           placeholder="Smart-paste a Maps/IG link, set your hotel, or ask a question…"
-          className="flex-1 resize-none rounded-2xl border border-lilac-200 bg-lilac-50/70 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+          className="flex-1 resize-none rounded-2xl border border-lilac-200 bg-lilac-50/60 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
         />
         <button
           type="submit"
           disabled={!input.trim() || isThinking}
-          aria-label="Send to Perla Agent"
+          aria-label="Send to Perla Assistant"
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-iris-grad text-white shadow-soft-sm transition hover:brightness-105 disabled:opacity-45"
         >
           <Send className="h-4 w-4" />

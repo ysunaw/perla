@@ -39,8 +39,8 @@ export function recalculateDay(
   hotel?: HotelStay | null
 ): ItineraryDay {
   const startBase =
-    pace === "Relaxed" ? 10 * 60 : pace === "Balanced" ? 9 * 60 + 30 : 9 * 60;
-  const buffer = pace === "Relaxed" ? 30 : pace === "Balanced" ? 25 : 15;
+    pace === "Relaxed" ? 10 * 60 : pace === "Balanced" ? 9 * 60 + 30 : 8 * 60 + 30;
+  const buffer = pace === "Relaxed" ? 30 : pace === "Balanced" ? 20 : 15;
 
   let cursor = startBase;
   const recalculatedStops: ItineraryStop[] = day.stops.map((stop, idx) => {

@@ -134,17 +134,25 @@ export async function POST(request: Request) {
       ? `\nProject Brief:\n- Trip Name: ${projectBrief.name || "Untitled"}\n- Destination: ${projectBrief.destination || "N/A"}\n- Dates: ${projectBrief.startDate || "TBD"} to ${projectBrief.endDate || "TBD"}\n- Target Areas: ${projectBrief.placesToGo || "N/A"}\n- Hotel / Home Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, coords: ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}\n- High-Level Instructions: ${projectBrief.instructions || "None"}\n`
       : "";
 
+    const paceGuidance =
+      pace === "Packed"
+        ? "Packed full-day schedule (08:30 to 23:00): fill the ENTIRE day from early morning coffee through lunch, afternoon sightseeing/shopping, golden hour, dinner, and late-night drinks/strolls (aim for 7–10+ stops per day whenever enough Pearls exist, using brisk 15-min transit buffers)."
+        : pace === "Balanced"
+          ? "Balanced full schedule (09:30 to 21:00): aim for 5–6 well-paced stops per day."
+          : "Relaxed schedule (10:00 to 18:30): aim for 3–4 unhurried stops per day.";
+
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
         "You are PERLA's master geographic route planner. Cluster the traveler's saved Pearls into logical, low-transit daily loops based on their real lat/lng coordinates, neighborhoods, their Hotel home base (when provided, prioritize places convenient to the hotel and note walk/transit time from the hotel to each day's first stop), and the traveler's high-level project instructions. Only use pearlIds and coordinates from the provided saved Pearls list.",
-      prompt: `Create a ${durationDays}-day itinerary at a "${pace}" pace${focusTags.length ? ` emphasizing: ${focusTags.join(", ")}` : ""}.${briefBlock}
+      prompt: `Create a ${durationDays}-day itinerary at a "${pace}" pace${focusTags.length ? ` emphasizing: ${focusTags.join(", ")}` : ""}.
+Pace goal: ${paceGuidance}${briefBlock}
 Saved Pearls to schedule:
 ${pearlListJson}
 
 Rules:
 - Cluster geographically nearby Pearls onto the same day to minimize transit.
 - Preserve exact pearlId, lat, and lng from the input for every stop.
-- Respect the traveler's dates and high-level instructions.`,
+- Respect the traveler's dates, hotel base, and high-level instructions.`,
       responseSchema: itineraryResponseSchema,
       temperature: 0.3,
     });

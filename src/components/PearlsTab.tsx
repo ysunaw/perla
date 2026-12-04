@@ -581,7 +581,7 @@ export function PearlsTab({
                         {pearl.neighborhood}
                       </span>
                     </div>
-                    <h3 className="font-display text-base font-medium leading-snug text-plum transition-colors group-hover:text-lavender-700">
+                    <h3 className="font-pearl text-[23px] font-semibold leading-tight text-plum transition-colors group-hover:text-lavender-700">
                       {pearl.name}
                     </h3>
                   </div>
@@ -638,7 +638,8 @@ export function PearlsTab({
                   const mapsUrl = buildSinglePinGoogleMapsUrl(
                     pearl.name,
                     pearl.lat,
-                    pearl.lng
+                    pearl.lng,
+                    pearl.neighborhood || projectBrief.destination
                   );
                   const pastedUrl =
                     pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);

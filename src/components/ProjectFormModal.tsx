@@ -30,6 +30,7 @@ import {
   resolveCityStampId,
 } from "./CityStampIcon";
 import { askTravelAgentApi } from "@/lib/apiClient";
+import { DateRangePicker } from "./DateRangePicker";
 
 const ACCENT_OPTIONS: ProjectAccent[] = [
   "violet",
@@ -38,24 +39,6 @@ const ACCENT_OPTIONS: ProjectAccent[] = [
   "tangerine",
   "cyan",
 ];
-
-const FLEXIBLE_WINDOWS = [
-  "Anytime",
-  "Spring 2026",
-  "Summer 2026",
-  "Autumn 2026",
-  "Winter 2026",
-  "Spring 2027",
-];
-
-const QUICK_FLEX_DAYS = [2, 3, 4, 5, 7, 10];
-
-function addDaysIso(startIso: string, deltaDays: number): string {
-  const base = startIso ? new Date(`${startIso}T12:00:00`) : new Date();
-  if (Number.isNaN(base.getTime())) return startIso;
-  base.setDate(base.getDate() + deltaDays);
-  return base.toISOString().slice(0, 10);
-}
 
 interface ProjectFormModalProps {
   open: boolean;
@@ -143,9 +126,11 @@ export function ProjectFormModal({
 
   if (!open) return null;
 
-  const handlePinHotel = async () => {
-    const q = hotelQuery.trim();
-    if (!q || isFindingHotel) return;
+  const resolveHotelFromQuery = async (
+    queryText: string
+  ): Promise<HotelStay | null> => {
+    const q = queryText.trim();
+    if (!q) return null;
     setIsFindingHotel(true);
     try {
       const data = await askTravelAgentApi({
@@ -162,26 +147,44 @@ export function ProjectFormModal({
         },
       });
       if (data.detectedHotel) {
-        setPinnedHotel({
+        const resolved: HotelStay = {
           ...data.detectedHotel,
           notes: hotelNotes.trim() || data.detectedHotel.notes,
-        });
-        setHotelQuery(data.detectedHotel.name);
+        };
+        setPinnedHotel(resolved);
+        setHotelQuery(resolved.name);
+        return resolved;
       }
+      return null;
     } finally {
       setIsFindingHotel(false);
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handlePinHotel = async () => {
+    if (!hotelQuery.trim() || isFindingHotel) return;
+    await resolveHotelFromQuery(hotelQuery);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    const finalHotel: HotelStay | null = pinnedHotel
+    if (!name.trim() || isFindingHotel) return;
+
+    let finalHotel: HotelStay | null = pinnedHotel
       ? {
           ...pinnedHotel,
           notes: hotelNotes.trim() || pinnedHotel.notes,
         }
       : null;
+
+    // Auto-pin the hotel if the user typed a hotel name/link and hit Save directly
+    if (
+      hotelQuery.trim() &&
+      (!finalHotel || finalHotel.name.toLowerCase() !== hotelQuery.trim().toLowerCase())
+    ) {
+      const autoResolved = await resolveHotelFromQuery(hotelQuery);
+      if (autoResolved) finalHotel = autoResolved;
+    }
 
     onSubmit({
       name: name.trim(),
@@ -332,177 +335,24 @@ export function ProjectFormModal({
             </button>
 
             {dateDropdownOpen && (
-              <div className="mt-2 rounded-2xl border border-lilac-200 bg-lilac-50/90 p-4 shadow-soft">
-                {/* Mode Toggle: Exact Dates vs Flexible */}
-                <div className="mb-3.5 grid grid-cols-2 gap-1.5 rounded-full border border-lilac-200 bg-white p-1">
-                  <button
-                    type="button"
-                    onClick={() => setDateMode("exact")}
-                    className={`rounded-full py-1.5 text-xs font-semibold transition ${
-                      dateMode === "exact"
-                        ? "bg-lavender text-white shadow-soft-sm"
-                        : "text-plum-600 hover:text-plum"
-                    }`}
-                  >
-                    Input Exact Dates
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDateMode("flexible")}
-                    className={`rounded-full py-1.5 text-xs font-semibold transition ${
-                      dateMode === "flexible"
-                        ? "bg-lavender text-white shadow-soft-sm"
-                        : "text-plum-600 hover:text-plum"
-                    }`}
-                  >
-                    My Dates Are Flexible
-                  </button>
-                </div>
-
-                {dateMode === "exact" ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="proj-start"
-                          className="mb-1 block text-[11px] font-semibold text-plum-600"
-                        >
-                          Start Date
-                        </label>
-                        <input
-                          id="proj-start"
-                          type="date"
-                          value={startDate}
-                          onChange={(e) => {
-                            const nextStart = e.target.value;
-                            setStartDate(nextStart);
-                            if (endDate && nextStart > endDate) {
-                              setEndDate(addDaysIso(nextStart, 3));
-                            }
-                          }}
-                          className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 font-mono text-xs text-plum focus:border-lavender focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="proj-end"
-                          className="mb-1 block text-[11px] font-semibold text-plum-600"
-                        >
-                          End Date
-                        </label>
-                        <input
-                          id="proj-end"
-                          type="date"
-                          min={startDate || undefined}
-                          value={endDate}
-                          onChange={(e) => setEndDate(e.target.value)}
-                          className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 font-mono text-xs text-plum focus:border-lavender focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-plum-600">Quick range:</span>
-                      {[
-                        { label: "Weekend (3d)", delta: 2 },
-                        { label: "5 Days", delta: 4 },
-                        { label: "1 Week", delta: 6 },
-                      ].map((preset) => (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() =>
-                            setEndDate(addDaysIso(startDate, preset.delta))
-                          }
-                          className="rounded-full border border-lilac-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <label
-                          htmlFor="proj-flex-days"
-                          className="text-[11px] font-semibold text-plum-700"
-                        >
-                          How many days do you plan to be there?
-                        </label>
-                        <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-medium text-lavender-700">
-                          {flexibleDays} {flexibleDays === 1 ? "day" : "days"}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {QUICK_FLEX_DAYS.map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => setFlexibleDays(d)}
-                            className={`rounded-full border px-3 py-1 font-mono text-xs font-medium transition ${
-                              flexibleDays === d
-                                ? "border-lavender bg-lavender text-white shadow-soft-sm"
-                                : "border-lilac-200 bg-white text-plum-700 hover:border-lavender"
-                            }`}
-                          >
-                            {d}d
-                          </button>
-                        ))}
-                        <select
-                          id="proj-flex-days"
-                          aria-label="Exact number of flexible days"
-                          value={flexibleDays}
-                          onChange={(e) =>
-                            setFlexibleDays(Number(e.target.value))
-                          }
-                          className="rounded-full border border-lilac-200 bg-white px-3 py-1 font-mono text-xs text-plum focus:border-lavender focus:outline-none"
-                        >
-                          {Array.from({ length: 14 }, (_, i) => i + 1).map(
-                            (d) => (
-                              <option key={d} value={d}>
-                                {d} {d === 1 ? "day" : "days"}
-                              </option>
-                            )
-                          )}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="proj-flex-window"
-                        className="mb-1 block text-[11px] font-semibold text-plum-600"
-                      >
-                        Approximate season or window (optional)
-                      </label>
-                      <select
-                        id="proj-flex-window"
-                        value={flexibleWindow}
-                        onChange={(e) => setFlexibleWindow(e.target.value)}
-                        className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
-                      >
-                        {FLEXIBLE_WINDOWS.map((win) => (
-                          <option key={win} value={win}>
-                            {win}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
-
-                <div className="mt-3.5 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setDateDropdownOpen(false)}
-                    className="rounded-full bg-plum px-3.5 py-1 text-[11px] font-semibold text-white transition hover:bg-lavender"
-                  >
-                    Done
-                  </button>
-                </div>
+              <div className="mt-2">
+                <DateRangePicker
+                  value={{
+                    dateMode,
+                    startDate,
+                    endDate,
+                    flexibleDays,
+                    flexibleWindow,
+                  }}
+                  onChange={(next) => {
+                    setDateMode(next.dateMode);
+                    setStartDate(next.startDate);
+                    setEndDate(next.endDate);
+                    setFlexibleDays(next.flexibleDays);
+                    setFlexibleWindow(next.flexibleWindow);
+                  }}
+                  onDone={() => setDateDropdownOpen(false)}
+                />
               </div>
             )}
           </div>

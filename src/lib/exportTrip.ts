@@ -24,9 +24,18 @@ function escapeHtml(text: string): string {
 export function buildSinglePinGoogleMapsUrl(
   name: string,
   lat: number,
-  lng: number
+  lng: number,
+  neighborhood?: string
 ): string {
-  const q = encodeURIComponent(`${name} ${lat.toFixed(5)},${lng.toFixed(5)}`);
+  // Using place name + neighborhood lets Google Maps open the full Business Place Card
+  // instead of a raw unnamed pin; falls back to coordinates when name is generic.
+  const cleanName = name.trim();
+  const q =
+    cleanName && cleanName.length > 2
+      ? encodeURIComponent(
+          neighborhood ? `${cleanName}, ${neighborhood}` : cleanName
+        )
+      : encodeURIComponent(`${lat.toFixed(5)},${lng.toFixed(5)}`);
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
@@ -62,7 +71,12 @@ export function buildPearlEmbedHtml(pearl: {
   neighborhood?: string;
   sourceUrl?: string;
 }): string {
-  const mapsUrl = buildSinglePinGoogleMapsUrl(pearl.name, pearl.lat, pearl.lng);
+  const mapsUrl = buildSinglePinGoogleMapsUrl(
+    pearl.name,
+    pearl.lat,
+    pearl.lng,
+    pearl.neighborhood
+  );
   const embedSrc = `https://maps.google.com/maps?q=${pearl.lat.toFixed(
     5
   )},${pearl.lng.toFixed(5)}&z=16&output=embed`;
@@ -265,7 +279,8 @@ export function buildNotionMarkdown(project: TravelProject): string {
           `> **Hotel Base:** [${project.hotel.name}](${buildSinglePinGoogleMapsUrl(
             project.hotel.name,
             project.hotel.lat,
-            project.hotel.lng
+            project.hotel.lng,
+            project.hotel.neighborhood || project.destination
           )})${project.hotel.neighborhood ? ` (${project.hotel.neighborhood})` : ""}${
             project.hotel.notes ? ` — ${project.hotel.notes}` : ""
           }  `,
@@ -299,7 +314,8 @@ export function buildNotionMarkdown(project: TravelProject): string {
         const pinUrl = buildSinglePinGoogleMapsUrl(
           stop.name,
           stop.lat,
-          stop.lng
+          stop.lng,
+          stop.neighborhood || project.destination
         );
         lines.push(
           `- [ ] **${i + 1}. ${stop.timeBlock} — [${stop.name}](${pinUrl})** (${stop.neighborhood} · ${stop.category} · ${stop.dwellMins}m)`,
@@ -341,7 +357,12 @@ export function buildNotionMarkdown(project: TravelProject): string {
       `| :--- | :--- | :--- | :--- | :--- | :--- |`
     );
     for (const p of project.pearls) {
-      const url = buildSinglePinGoogleMapsUrl(p.name, p.lat, p.lng);
+      const url = buildSinglePinGoogleMapsUrl(
+        p.name,
+        p.lat,
+        p.lng,
+        p.neighborhood || project.destination
+      );
       const safeSummary = p.summary.replace(/\|/g, "\\|").replace(/\n/g, " ");
       lines.push(
         `| **${p.name}** | ${p.category} | ${p.neighborhood} | ${p.estimatedDurationMins}m | ${safeSummary} | [Pin](${url}) |`

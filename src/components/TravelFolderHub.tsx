@@ -110,17 +110,17 @@ export function TravelFolderHub() {
           <div className="flex items-center gap-3">
             <PerlaLogo size={42} />
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-2xl font-semibold tracking-tight text-plum">
-                  perla
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="font-logo text-[24px] font-semibold uppercase tracking-[0.22em] text-plum">
+                  PERLA
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-lilac-300/80 bg-lilac-100 px-2.5 py-0.5 text-[11px] font-bold text-plum-700">
+                <span className="inline-flex items-center gap-1 rounded-full border border-lilac-300/80 bg-lilac-100 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-plum-700">
                   <FolderHeart className="h-3 w-3 text-lavender" />
                   Travel Journal
                 </span>
               </div>
-              <p className="font-hand text-sm leading-none text-plum-600">
-                the world is your oyster ~
+              <p className="text-[11px] tracking-wide text-plum-600">
+                the world is your oyster
               </p>
             </div>
           </div>
@@ -175,9 +175,9 @@ export function TravelFolderHub() {
               <Sparkles className="h-3.5 w-3.5 text-lavender" />
               <span>Your Master Travel Directory</span>
             </div>
-            <h1 className="font-display text-3xl font-semibold leading-[1.18] tracking-tight text-plum sm:text-4xl">
+            <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight text-plum sm:text-5xl">
               Every trip gets its own{" "}
-              <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text italic text-transparent">
+              <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl text-[42px] font-semibold text-transparent sm:text-[52px]">
                 Pearl Map.
               </span>
             </h1>
@@ -290,7 +290,7 @@ export function TravelFolderHub() {
                     className={`flex items-start justify-between gap-3 border-b px-5 py-4 ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
                   >
                     <div className="min-w-0">
-                      <h2 className="font-display text-xl font-medium leading-snug tracking-tight">
+                      <h2 className="font-display text-[24px] font-semibold leading-tight tracking-tight">
                         {project.name}
                       </h2>
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -328,7 +328,7 @@ export function TravelFolderHub() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-plum-400">
                         Journal Note &amp; Vibe
                       </span>
-                      <p className="mt-1 line-clamp-3 font-hand text-[16px] leading-[1.35] text-plum-800">
+                      <p className="mt-1 line-clamp-3 font-pearl text-[18px] leading-[1.28] text-plum-800">
                         {project.instructions ||
                           "No notes yet — tap edit to jot down your pace, dream cafes, and must-hits~"}
                       </p>

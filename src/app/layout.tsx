@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "PERLA — Travel Journal & Pearl Maps",
   description:
-    "Cute handwritten-journal AI travel planner. Organize trips inside your Travel folder, shuck spots into Pearls, weave routes with timely exhibitions, and sync online.",
+    "Chic editorial AI travel planner. Organize trips inside your Travel folder, shuck spots into Pearls, weave full-day routes with timely exhibitions, and export to Google Maps, Notion, or PDF.",
 };
 
 export default function RootLayout({
@@ -23,7 +23,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,SOFT,wght@0,9..144,50..100,400..600;1,9..144,50..100,400..600&family=Gaegu:wght@400;700&family=Nunito:wght@400;500;600;700;800&family=Shantell+Sans:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>

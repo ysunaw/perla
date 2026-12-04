@@ -310,7 +310,7 @@ export function fallbackBuildItinerary(
     return angleA - angleB;
   });
 
-  const maxPerDay = pace === "Relaxed" ? 3 : pace === "Balanced" ? 4 : 6;
+  const maxPerDay = pace === "Relaxed" ? 4 : pace === "Balanced" ? 6 : 10;
   const buckets: Pearl[][] = Array.from({ length: effectiveDays }, () => []);
   const chunkSize = Math.ceil(sortedByGeo.length / effectiveDays);
 
@@ -328,13 +328,127 @@ export function fallbackBuildItinerary(
   });
 
   const startMinBase =
-    pace === "Relaxed" ? 10 * 60 : pace === "Balanced" ? 9 * 60 + 30 : 9 * 60;
-  const bufferMins = pace === "Relaxed" ? 35 : pace === "Balanced" ? 25 : 15;
+    pace === "Relaxed" ? 10 * 60 : pace === "Balanced" ? 9 * 60 + 30 : 8 * 60 + 30;
+  const bufferMins = pace === "Relaxed" ? 30 : pace === "Balanced" ? 20 : 15;
+
+  // For Packed pace, top up each day to a full 7-8 stop AM-to-late-night arc using
+  // nearby curated spots & neighborhood companions when the user has fewer saved pearls per day.
+  const usedNames = new Set(pearls.map((p) => p.name.toLowerCase()));
+  const destTextForPack = `${brief?.destination || ""} ${brief?.name || ""} ${pearls
+    .map((p) => p.neighborhood)
+    .join(" ")}`.toLowerCase();
+  const cityPackKey: "tokyo" | "seoul" | "lisbon" | null =
+    destTextForPack.includes("seoul") || destTextForPack.includes("seongsu")
+      ? "seoul"
+      : destTextForPack.includes("lisbon") || destTextForPack.includes("alfama")
+      ? "lisbon"
+      : destTextForPack.includes("tokyo") ||
+        destTextForPack.includes("shibuya") ||
+        destTextForPack.includes("aoyama")
+      ? "tokyo"
+      : null;
+
+  const extraPool: Pearl[] = [];
+  if (pace === "Packed" && cityPackKey) {
+    const cityExtras = CITY_HIDDEN_PEARLS[cityPackKey] || [];
+    cityExtras.forEach((hp, i) => {
+      if (!usedNames.has(hp.name.toLowerCase())) {
+        usedNames.add(hp.name.toLowerCase());
+        extraPool.push({
+          id: `packed-extra-${cityPackKey}-${i}`,
+          name: hp.name,
+          lat: hp.lat,
+          lng: hp.lng,
+          category: hp.category,
+          neighborhood: hp.neighborhood,
+          estimatedDurationMins: hp.estimatedDurationMins,
+          vibeTags: hp.vibeTags,
+          summary: hp.summary,
+          sourceNote: "Added by PERLA to fill out a full AM-to-night Packed day",
+          createdAt: new Date().toISOString(),
+        });
+      }
+    });
+  }
 
   const days: ItineraryDay[] = buckets
     .filter((b) => b.length > 0)
     .map((group, idx) => {
-      const ordered = [...group].sort(
+      const expanded = [...group];
+
+      if (pace === "Packed" && expanded.length < 7) {
+        const anchorLat =
+          expanded.reduce((s, p) => s + p.lat, 0) / expanded.length;
+        const anchorLng =
+          expanded.reduce((s, p) => s + p.lng, 0) / expanded.length;
+        const mainHood = expanded[0]?.neighborhood || brief?.destination || "City Center";
+
+        // 1. Pull closest real city gems first
+        while (expanded.length < 7 && extraPool.length > 0) {
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          for (let i = 0; i < extraPool.length; i++) {
+            const d = haversineKm({ lat: anchorLat, lng: anchorLng }, extraPool[i]);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = i;
+            }
+          }
+          expanded.push(extraPool.splice(bestIdx, 1)[0]);
+        }
+
+        // 2. If still under 7 stops (e.g. non-catalog city), add neighborhood meal / dusk / nightcap blocks
+        const fillers: Array<{
+          suffix: string;
+          category: string;
+          dwell: number;
+          vibeTags: string[];
+        }> = [
+          {
+            suffix: "Local Lunch Counter & Side-Street Stroll",
+            category: "Dining",
+            dwell: 75,
+            vibeTags: ["Midday Fuel", "Local Favorite"],
+          },
+          {
+            suffix: "Afternoon Espresso & Indie Design Walk",
+            category: "Shopping & Craft",
+            dwell: 65,
+            vibeTags: ["Slow Browse", "Backstreets"],
+          },
+          {
+            suffix: "Golden-Hour Viewpoint & Aperitivo",
+            category: "Hidden Gem",
+            dwell: 60,
+            vibeTags: ["Golden Hour", "Neighborhood Pulse"],
+          },
+          {
+            suffix: "Late-Evening Dinner & Listening Bar Nightcap",
+            category: "Nightlife",
+            dwell: 105,
+            vibeTags: ["Dinner", "Nightcap"],
+          },
+        ];
+
+        for (let f = 0; f < fillers.length && expanded.length < 7; f++) {
+          const item = fillers[f];
+          expanded.push({
+            id: `packed-fill-${idx}-${f}`,
+            name: `${mainHood} ${item.suffix}`,
+            lat: Number((anchorLat + (f - 1.5) * 0.0022).toFixed(4)),
+            lng: Number((anchorLng + (f - 1.5) * 0.0025).toFixed(4)),
+            category: item.category,
+            neighborhood: mainHood,
+            estimatedDurationMins: item.dwell,
+            vibeTags: item.vibeTags,
+            summary: `Curated full-day anchor around ${mainHood} to keep your Packed schedule flowing smoothly until late evening.`,
+            sourceNote: "Packed full-day filler",
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      const ordered = expanded.sort(
         (a, b) => categoryOrderScore(a.category) - categoryOrderScore(b.category)
       );
 

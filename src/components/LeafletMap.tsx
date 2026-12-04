@@ -527,10 +527,27 @@ export default function LeafletMap({
                   </p>
                 )}
                 {hotel.notes && (
-                  <p className="mt-1.5 font-hand text-[14px] text-plum-800">
+                  <p className="mt-1.5 font-hand text-[16px] text-plum-800">
                     {hotel.notes}
                   </p>
                 )}
+                <div className="mt-2.5 border-t border-lilac-200/70 pt-2">
+                  <a
+                    href={buildSinglePinGoogleMapsUrl(
+                      hotel.name,
+                      hotel.lat,
+                      hotel.lng,
+                      hotel.neighborhood || destination
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-plum shadow-soft-sm hover:bg-lilac-100"
+                  >
+                    <MapPin className="h-3 w-3 text-lavender" />
+                    Open Hotel in Google Maps
+                    <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                  </a>
+                </div>
               </div>
             </Popup>
           </Marker>
@@ -563,7 +580,7 @@ export default function LeafletMap({
                         {pearl.neighborhood}
                       </span>
                     </div>
-                    <h3 className="font-display text-base font-medium leading-snug text-plum">
+                    <h3 className="font-pearl text-[22px] font-semibold leading-tight text-plum">
                       {pearl.name}
                     </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-plum-700">
@@ -588,7 +605,8 @@ export default function LeafletMap({
                       const mapsUrl = buildSinglePinGoogleMapsUrl(
                         pearl.name,
                         pearl.lat,
-                        pearl.lng
+                        pearl.lng,
+                        pearl.neighborhood || destination
                       );
                       const pastedUrl =
                         pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);

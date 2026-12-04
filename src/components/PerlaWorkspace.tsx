@@ -14,6 +14,7 @@ import {
   Compass,
   Download,
   Edit3,
+  ExternalLink,
   FolderHeart,
   Info,
   MapPin,
@@ -31,6 +32,8 @@ import { ProjectFormModal } from "./ProjectFormModal";
 import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
 import { HoveringTravelAgent } from "./HoveringTravelAgent";
+import { DateRangePicker } from "./DateRangePicker";
+import { buildSinglePinGoogleMapsUrl } from "@/lib/exportTrip";
 import {
   CreateProjectInput,
   useTravelProjects,
@@ -80,6 +83,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   const [focusTarget, setFocusTarget] = useState<MapFocusTarget | null>(null);
   const [aiMode, setAiMode] = useState<"gemini" | "demo" | null>(null);
   const [briefExpanded, setBriefExpanded] = useState(false);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -318,7 +322,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
               <PerlaLogo size={36} />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="truncate font-display text-xl font-medium tracking-tight text-plum">
+                  <h1 className="truncate font-display text-[24px] font-semibold leading-tight tracking-tight text-plum">
                     {activeProject.name}
                   </h1>
                   <span
@@ -333,17 +337,30 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
                     {activeProject.destination.split(",")[0]}
                   </span>
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-plum-600">
-                  <span className="inline-flex items-center gap-1">
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDatePickerOpen((v) => !v)}
+                    aria-expanded={datePickerOpen}
+                    title="Click to select exact dates or flexible days"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-0.5 font-mono text-[11px] text-plum transition hover:border-lavender hover:bg-lilac-100"
+                  >
                     <Calendar className="h-3 w-3 text-lavender" />
-                    {formatDateRange(
-                      activeProject.startDate,
-                      activeProject.endDate,
-                      activeProject.dateMode,
-                      activeProject.flexibleDays,
-                      activeProject.flexibleWindow
-                    )}
-                  </span>
+                    <span>
+                      {formatDateRange(
+                        activeProject.startDate,
+                        activeProject.endDate,
+                        activeProject.dateMode,
+                        activeProject.flexibleDays,
+                        activeProject.flexibleWindow
+                      )}
+                    </span>
+                    <ChevronDown
+                      className={`h-3 w-3 text-plum-600 transition-transform ${
+                        datePickerOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
                 </div>
               </div>
             </div>
@@ -373,30 +390,82 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
             </div>
           </div>
 
-          {/* Hotel Base Bar (Click to fly or add hotel) */}
+          {/* Direct Inline Date Range Picker Dropdown */}
+          {datePickerOpen && (
+            <div className="mt-2.5">
+              <DateRangePicker
+                value={{
+                  dateMode: activeProject.dateMode || "exact",
+                  startDate: activeProject.startDate || "2026-07-10",
+                  endDate: activeProject.endDate || "2026-07-14",
+                  flexibleDays: activeProject.flexibleDays || 4,
+                  flexibleWindow: activeProject.flexibleWindow || "Anytime",
+                }}
+                onChange={(next) => {
+                  updateProjectBrief(activeProject.id, {
+                    dateMode: next.dateMode,
+                    startDate: next.dateMode === "exact" ? next.startDate : "",
+                    endDate: next.dateMode === "exact" ? next.endDate : "",
+                    flexibleDays:
+                      next.dateMode === "flexible"
+                        ? next.flexibleDays
+                        : undefined,
+                    flexibleWindow:
+                      next.dateMode === "flexible"
+                        ? next.flexibleWindow
+                        : undefined,
+                  });
+                }}
+                onDone={() => {
+                  setDatePickerOpen(false);
+                  showToast("Updated travel dates");
+                }}
+              />
+            </div>
+          )}
+
+          {/* Hotel Base Bar (Click to fly, open Google Maps, or change hotel) */}
           <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-lilac-200/80 bg-butter-soft/45 px-3 py-1.5">
             {activeProject.hotel ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setFocusTarget({
-                    id: "hotel-base",
-                    lat: activeProject.hotel!.lat,
-                    lng: activeProject.hotel!.lng,
-                    kind: "hotel",
-                    nonce: Date.now(),
-                  })
-                }
-                className="flex min-w-0 items-center gap-1.5 text-left text-[11px] font-bold text-butter-ink hover:underline"
-              >
-                <BedDouble className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  {activeProject.hotel.name}
-                  {activeProject.hotel.neighborhood
-                    ? ` · ${activeProject.hotel.neighborhood}`
-                    : ""}
-                </span>
-              </button>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFocusTarget({
+                      id: "hotel-base",
+                      lat: activeProject.hotel!.lat,
+                      lng: activeProject.hotel!.lng,
+                      kind: "hotel",
+                      nonce: Date.now(),
+                    })
+                  }
+                  className="flex min-w-0 items-center gap-1.5 text-left text-[11px] font-bold text-butter-ink hover:underline"
+                >
+                  <BedDouble className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {activeProject.hotel.name}
+                    {activeProject.hotel.neighborhood
+                      ? ` · ${activeProject.hotel.neighborhood}`
+                      : ""}
+                  </span>
+                </button>
+                <a
+                  href={buildSinglePinGoogleMapsUrl(
+                    activeProject.hotel.name,
+                    activeProject.hotel.lat,
+                    activeProject.hotel.lng,
+                    activeProject.hotel.neighborhood ||
+                      activeProject.destination
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Open Hotel in Google Maps"
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/85 px-2 py-0.5 text-[10px] font-semibold text-plum transition hover:bg-white hover:text-lavender-700"
+                >
+                  Maps
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              </div>
             ) : (
               <span className="flex items-center gap-1.5 text-[11px] font-medium text-plum-600">
                 <BedDouble className="h-3.5 w-3.5 text-butter-ink" />

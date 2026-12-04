@@ -51,9 +51,9 @@ import {
 } from "@/lib/exportTrip";
 
 const PACES: { value: TripPace; desc: string }[] = [
-  { value: "Relaxed", desc: "2–3 slow stops/day" },
-  { value: "Balanced", desc: "3–4 easy flow" },
-  { value: "Packed", desc: "5–6 full day" },
+  { value: "Relaxed", desc: "3–4 unhurried stops" },
+  { value: "Balanced", desc: "5–6 curated stops" },
+  { value: "Packed", desc: "7–10+ full day (AM–night)" },
 ];
 
 const FOCUS_TAGS: FocusTag[] = [
@@ -1106,7 +1106,7 @@ export function ItineraryTab({
                               </div>
                             </div>
 
-                            <p className="mt-0.5 font-display text-sm font-medium text-plum transition-colors group-hover:text-lavender-700">
+                            <p className="mt-0.5 font-pearl text-[21px] font-semibold leading-tight text-plum transition-colors group-hover:text-lavender-700">
                               {stop.name}
                             </p>
                             <p className="mt-0.5 flex items-center gap-1 text-[11px] text-plum-600">
@@ -1131,7 +1131,8 @@ export function ItineraryTab({
                               const mapsUrl = buildSinglePinGoogleMapsUrl(
                                 stop.name,
                                 stop.lat,
-                                stop.lng
+                                stop.lng,
+                                stop.neighborhood || projectBrief.destination
                               );
 
                               return (

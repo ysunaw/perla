@@ -57,10 +57,12 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ["'Shantell Sans'", "'Fraunces'", "cursive"],
-        hand: ["'Gaegu'", "'Shantell Sans'", "cursive"],
-        serif: ["'Fraunces'", "Georgia", "serif"],
-        sans: ["'Nunito'", "system-ui", "sans-serif"],
+        display: ["'Cormorant Garamond'", "Georgia", "serif"],
+        logo: ["'Cormorant Garamond'", "Georgia", "serif"],
+        pearl: ["'Caveat'", "cursive"],
+        hand: ["'Caveat'", "cursive"],
+        serif: ["'Cormorant Garamond'", "Georgia", "serif"],
+        sans: ["'Plus Jakarta Sans'", "system-ui", "sans-serif"],
         mono: ["'DM Mono'", "ui-monospace", "monospace"],
       },
       backgroundImage: {
