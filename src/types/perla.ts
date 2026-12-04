@@ -19,6 +19,7 @@ export interface Pearl {
   vibeTags: string[];
   summary: string;
   sourceNote?: string;
+  sourceUrl?: string;
   createdAt: string;
 }
 

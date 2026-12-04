@@ -10,7 +10,18 @@ import {
   useMap,
 } from "react-leaflet";
 import L from "leaflet";
-import { Clock, Compass, MapPin, Plus, Sparkles, Ticket } from "lucide-react";
+import {
+  Check,
+  Clock,
+  Code2,
+  Compass,
+  ExternalLink,
+  Link2,
+  MapPin,
+  Plus,
+  Sparkles,
+  Ticket,
+} from "lucide-react";
 import {
   ActiveTab,
   getDayColor,
@@ -20,6 +31,12 @@ import {
   Pearl,
   TimelyEvent,
 } from "@/types/perla";
+import {
+  buildPearlEmbedHtml,
+  buildSinglePinGoogleMapsUrl,
+  extractFirstUrl,
+  getSourceLinkLabel,
+} from "@/lib/exportTrip";
 
 export interface MapFocusTarget {
   id: string;
@@ -368,6 +385,29 @@ export default function LeafletMap({
   onSaveTimelyEvent,
 }: LeafletMapProps) {
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
+  const [copiedPopupEmbedId, setCopiedPopupEmbedId] = React.useState<
+    string | null
+  >(null);
+
+  const handleCopyPopupEmbed = async (pearl: Pearl) => {
+    const pasted = pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
+    const html = buildPearlEmbedHtml({
+      name: pearl.name,
+      lat: pearl.lat,
+      lng: pearl.lng,
+      neighborhood: pearl.neighborhood,
+      sourceUrl: pasted,
+    });
+    try {
+      await navigator.clipboard.writeText(html);
+      setCopiedPopupEmbedId(pearl.id);
+      window.setTimeout(() => {
+        setCopiedPopupEmbedId((prev) => (prev === pearl.id ? null : prev));
+      }, 2200);
+    } catch {
+      window.prompt("Copy HTML embed code:", html);
+    }
+  };
 
   const showItineraryOverlay = activeTab === "itinerary" && Boolean(itinerary);
   const showEventsOverlay = activeTab === "itinerary" && timelyEvents.length > 0;
@@ -543,6 +583,65 @@ export default function LeafletMap({
                         </span>
                       ))}
                     </div>
+
+                    {(() => {
+                      const mapsUrl = buildSinglePinGoogleMapsUrl(
+                        pearl.name,
+                        pearl.lat,
+                        pearl.lng
+                      );
+                      const pastedUrl =
+                        pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
+                      const isCopied = copiedPopupEmbedId === pearl.id;
+
+                      return (
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-lilac-100 pt-2.5">
+                          <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full bg-lilac-100 px-2.5 py-1 text-[10px] font-bold text-plum hover:bg-lilac-200"
+                          >
+                            <MapPin className="h-3 w-3 text-lavender" />
+                            Google Maps
+                            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                          </a>
+                          {pastedUrl && (
+                            <a
+                              href={pastedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-rose-soft/75 px-2.5 py-1 text-[10px] font-bold text-rose-ink hover:bg-rose-soft"
+                            >
+                              <Link2 className="h-3 w-3" />
+                              {getSourceLinkLabel(pastedUrl)}
+                              <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPopupEmbed(pearl)}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                              isCopied
+                                ? "border-matcha-ink/30 bg-matcha-soft text-matcha-ink"
+                                : "border-lilac-200 bg-white text-plum-600 hover:border-lavender hover:text-plum"
+                            }`}
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check className="h-3 w-3" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Code2 className="h-3 w-3 text-lavender" />
+                                Embed
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </Popup>
               </Marker>

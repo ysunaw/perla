@@ -4,7 +4,10 @@ import React, { useMemo, useState } from "react";
 import {
   Check,
   Clock,
+  Code2,
   Edit3,
+  ExternalLink,
+  Link2,
   Loader2,
   MapPin,
   RotateCcw,
@@ -15,6 +18,12 @@ import {
 } from "lucide-react";
 import { Pearl, PearlCategory, ProjectBrief } from "@/types/perla";
 import { extractPearlApi } from "@/lib/apiClient";
+import {
+  buildPearlEmbedHtml,
+  buildSinglePinGoogleMapsUrl,
+  extractFirstUrl,
+  getSourceLinkLabel,
+} from "@/lib/exportTrip";
 
 const CATEGORIES: PearlCategory[] = [
   "Coffee & Tea",
@@ -127,6 +136,7 @@ export function PearlsTab({
   const [error, setError] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
   const [sortNearestHotel, setSortNearestHotel] = useState(false);
+  const [copiedEmbedId, setCopiedEmbedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
     name: string;
@@ -135,6 +145,7 @@ export function PearlsTab({
     estimatedDurationMins: string;
     vibeTags: string;
     summary: string;
+    sourceUrl: string;
   } | null>(null);
 
   const quickSamples = useMemo(
@@ -164,6 +175,7 @@ export function PearlsTab({
       const created = onAddPearl({
         ...data.pearl,
         sourceNote: trimmed,
+        sourceUrl: extractFirstUrl(trimmed),
       });
       setRawInput("");
       onSelectPearl(created);
@@ -188,7 +200,29 @@ export function PearlsTab({
       estimatedDurationMins: String(pearl.estimatedDurationMins),
       vibeTags: pearl.vibeTags.join(", "),
       summary: pearl.summary,
+      sourceUrl: pearl.sourceUrl || extractFirstUrl(pearl.sourceNote) || "",
     });
+  };
+
+  const handleCopyEmbed = async (pearl: Pearl, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const resolvedSource = pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
+    const html = buildPearlEmbedHtml({
+      name: pearl.name,
+      lat: pearl.lat,
+      lng: pearl.lng,
+      neighborhood: pearl.neighborhood,
+      sourceUrl: resolvedSource,
+    });
+    try {
+      await navigator.clipboard.writeText(html);
+      setCopiedEmbedId(pearl.id);
+      window.setTimeout(() => {
+        setCopiedEmbedId((prev) => (prev === pearl.id ? null : prev));
+      }, 2200);
+    } catch {
+      window.prompt("Copy HTML embed code:", html);
+    }
   };
 
   const saveEdit = (id: string, e: React.FormEvent) => {
@@ -211,6 +245,7 @@ export function PearlsTab({
       estimatedDurationMins: duration,
       vibeTags: tags.length ? tags : ["Saved"],
       summary: editDraft.summary.trim(),
+      sourceUrl: editDraft.sourceUrl.trim() || undefined,
     });
     setEditingId(null);
     setEditDraft(null);
@@ -477,6 +512,18 @@ export function PearlsTab({
                       placeholder="Summary"
                       className="resize-none rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
                     />
+                    <input
+                      type="url"
+                      value={editDraft.sourceUrl}
+                      onChange={(e) =>
+                        setEditDraft({
+                          ...editDraft,
+                          sourceUrl: e.target.value,
+                        })
+                      }
+                      placeholder="Original link (Maps, IG, TikTok, blog URL)"
+                      className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
+                    />
                   </div>
 
                   <div className="mt-3 flex justify-end gap-2">
@@ -585,6 +632,72 @@ export function PearlsTab({
                     </span>
                   ))}
                 </div>
+
+                {/* Action Row: Google Maps + Pasted Source Link + HTML Embed */}
+                {(() => {
+                  const mapsUrl = buildSinglePinGoogleMapsUrl(
+                    pearl.name,
+                    pearl.lat,
+                    pearl.lng
+                  );
+                  const pastedUrl =
+                    pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
+                  const isCopied = copiedEmbedId === pearl.id;
+
+                  return (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-lilac-100 pt-2.5">
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-1 text-[10px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700"
+                      >
+                        <MapPin className="h-3 w-3 text-lavender" />
+                        Google Maps
+                        <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                      </a>
+
+                      {pastedUrl && (
+                        <a
+                          href={pastedUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          title={pastedUrl}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-2.5 py-1 text-[10px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft"
+                        >
+                          <Link2 className="h-3 w-3" />
+                          {getSourceLinkLabel(pastedUrl)}
+                          <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                        </a>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleCopyEmbed(pearl, e)}
+                        title="Copy HTML iframe embed code for this Pearl"
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+                          isCopied
+                            ? "border-matcha-ink/30 bg-matcha-soft text-matcha-ink"
+                            : "border-lilac-200 bg-white text-plum-600 hover:border-lavender hover:bg-lilac-50 hover:text-plum"
+                        }`}
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="h-3 w-3" />
+                            Copied HTML
+                          </>
+                        ) : (
+                          <>
+                            <Code2 className="h-3 w-3 text-lavender" />
+                            Embed
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
             );
           })}

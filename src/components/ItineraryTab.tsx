@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Footprints,
   GripVertical,
+  Link2,
   Loader2,
   MapPin,
   Plus,
@@ -43,6 +44,11 @@ import {
   updateStopDetails,
 } from "@/lib/itineraryEditor";
 import { buildItineraryApi, researchTimelyEventsApi } from "@/lib/apiClient";
+import {
+  buildSinglePinGoogleMapsUrl,
+  extractFirstUrl,
+  getSourceLinkLabel,
+} from "@/lib/exportTrip";
 
 const PACES: { value: TripPace; desc: string }[] = [
   { value: "Relaxed", desc: "2–3 slow stops/day" },
@@ -1114,6 +1120,49 @@ export function ItineraryTab({
                               <Footprints className="h-3 w-3 shrink-0" />
                               <span>{stop.transitNote}</span>
                             </p>
+
+                            {(() => {
+                              const linkedPearl = pearls.find(
+                                (p) => p.id === stop.pearlId
+                              );
+                              const pastedUrl =
+                                linkedPearl?.sourceUrl ||
+                                extractFirstUrl(linkedPearl?.sourceNote);
+                              const mapsUrl = buildSinglePinGoogleMapsUrl(
+                                stop.name,
+                                stop.lat,
+                                stop.lng
+                              );
+
+                              return (
+                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                  <a
+                                    href={mapsUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-2 py-0.5 text-[10px] font-bold text-plum hover:border-lavender hover:bg-lilac-100"
+                                  >
+                                    <MapPin className="h-2.5 w-2.5 text-lavender" />
+                                    Google Maps
+                                    <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                                  </a>
+                                  {pastedUrl && (
+                                    <a
+                                      href={pastedUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      onClick={(e) => e.stopPropagation()}
+                                      className="inline-flex items-center gap-1 rounded-full bg-rose-soft/65 px-2 py-0.5 text-[10px] font-bold text-rose-ink hover:bg-rose-soft"
+                                    >
+                                      <Link2 className="h-2.5 w-2.5" />
+                                      {getSourceLinkLabel(pastedUrl)}
+                                      <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                                    </a>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       );

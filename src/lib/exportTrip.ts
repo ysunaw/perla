@@ -30,6 +30,57 @@ export function buildSinglePinGoogleMapsUrl(
   return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 
+export function extractFirstUrl(text?: string): string | undefined {
+  if (!text) return undefined;
+  const match = text.match(/https?:\/\/[^\s"'<>()]+/i);
+  if (!match?.[0]) return undefined;
+  return match[0].replace(/[.,;!?\]]+$/, "");
+}
+
+export function getSourceLinkLabel(url: string): string {
+  const lower = url.toLowerCase();
+  if (lower.includes("instagram.com") || lower.includes("instagr.am")) {
+    return "Instagram";
+  }
+  if (lower.includes("tiktok.com")) return "TikTok";
+  if (lower.includes("google.com/maps") || lower.includes("maps.app.goo.gl")) {
+    return "Pasted Map";
+  }
+  if (lower.includes("youtube.com") || lower.includes("youtu.be")) {
+    return "YouTube";
+  }
+  if (lower.includes("xiaohongshu.com") || lower.includes("xhslink.com")) {
+    return "RedNote";
+  }
+  return "Source Link";
+}
+
+export function buildPearlEmbedHtml(pearl: {
+  name: string;
+  lat: number;
+  lng: number;
+  neighborhood?: string;
+  sourceUrl?: string;
+}): string {
+  const mapsUrl = buildSinglePinGoogleMapsUrl(pearl.name, pearl.lat, pearl.lng);
+  const embedSrc = `https://maps.google.com/maps?q=${pearl.lat.toFixed(
+    5
+  )},${pearl.lng.toFixed(5)}&z=16&output=embed`;
+  const sourcePart = pearl.sourceUrl
+    ? ` · <a href="${escapeHtml(pearl.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+        getSourceLinkLabel(pearl.sourceUrl)
+      )}</a>`
+    : "";
+
+  return `<div style="font-family:sans-serif;max-width:480px"><iframe src="${embedSrc}" width="100%" height="260" style="border:0;border-radius:14px" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="${escapeHtml(
+    pearl.name
+  )}"></iframe><p style="margin:6px 0 0;font-size:13px"><strong>${escapeHtml(
+    pearl.name
+  )}</strong>${
+    pearl.neighborhood ? ` (${escapeHtml(pearl.neighborhood)})` : ""
+  } — <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>${sourcePart}</p></div>`;
+}
+
 /**
  * Generates a live multi-pin Google Maps directions URL containing the trip's
  * Hotel (if set) + ordered Itinerary stops or saved Pearls (up to Google Maps' 10-waypoint URL cap).

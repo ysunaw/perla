@@ -20,6 +20,7 @@ import {
 } from "@/types/perla";
 import { PerlaLogo } from "./PerlaLogo";
 import { askTravelAgentApi } from "@/lib/apiClient";
+import { extractFirstUrl } from "@/lib/exportTrip";
 
 interface HoveringTravelAgentProps {
   projectBrief: ProjectBrief;
@@ -145,6 +146,7 @@ export function HoveringTravelAgent({
           const created = onAddPearl({
             ...spot,
             sourceNote: `Smart-pasted via Perla Agent`,
+            sourceUrl: extractFirstUrl(text),
           });
           autoAddedNames.push(spot.name);
           setAddedNames((prev) => new Set(prev).add(spot.name.toLowerCase()));
