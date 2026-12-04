@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,6 +17,7 @@ import {
   ExternalLink,
   FolderHeart,
   Info,
+  Map as MapIcon,
   MapPin,
   Route,
   Sparkles,
@@ -79,6 +80,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   );
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("pearls");
+  const [mobileView, setMobileView] = useState<"plan" | "map">("plan");
   const [selectedDay, setSelectedDay] = useState<number | "all">("all");
   const [focusTarget, setFocusTarget] = useState<MapFocusTarget | null>(null);
   const [aiMode, setAiMode] = useState<"gemini" | "demo" | null>(null);
@@ -88,6 +90,16 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Trigger Leaflet invalidateSize when switching into the mobile Map view
+  useEffect(() => {
+    if (mobileView === "map") {
+      const t = window.setTimeout(() => {
+        window.dispatchEvent(new Event("resize"));
+      }, 60);
+      return () => window.clearTimeout(t);
+    }
+  }, [mobileView]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -143,7 +155,6 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
     (hidden: HiddenPearl) => {
       if (!project) return;
       const saved = saveHiddenPearlToProject(project.id, hidden);
-      setActiveTab("pearls");
       setFocusTarget({
         id: saved.id,
         lat: saved.lat,
@@ -242,24 +253,28 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
   };
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-paper lg:flex-row">
-      {/* Left Control Panel */}
-      <aside className="flex h-[56vh] w-full shrink-0 flex-col border-b border-lilac-200 bg-paper perla-dotgrid lg:h-full lg:w-[445px] lg:border-b-0 lg:border-r xl:w-[475px]">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-paper lg:flex-row">
+      {/* Left Control Panel (full-height mobile Plan view, fixed left rail on desktop) */}
+      <aside
+        className={`${
+          mobileView === "plan" ? "flex" : "hidden"
+        } min-h-0 flex-1 w-full shrink-0 flex-col bg-paper perla-dotgrid lg:flex lg:h-full lg:w-[445px] lg:flex-none lg:border-r lg:border-lilac-200 xl:w-[475px]`}
+      >
         {/* Signature Project Color Ribbon */}
         <div className={`h-1.5 w-full shrink-0 ${accentStyle.bg}`} />
 
         {/* Soft Lavender Breadcrumb + Project Switcher + Online Share */}
-        <div className="flex items-center justify-between gap-2 border-b border-lilac-200/80 bg-paper-cream/90 px-4 py-2 backdrop-blur-sm">
+        <div className="flex items-center justify-between gap-2 border-b border-lilac-200/80 bg-paper-cream/90 px-3 py-2 backdrop-blur-sm sm:px-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300/80 bg-white px-3 py-1 text-[11px] font-bold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:text-lavender-700"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-lilac-300/80 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:text-lavender-700 sm:px-3"
           >
             <ArrowLeft className="h-3 w-3" />
             <FolderHeart className="h-3 w-3 text-lavender" />
-            Travel
+            <span>Travel</span>
           </Link>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <select
               aria-label="Switch travel project"
               value={activeProject.id}
@@ -268,7 +283,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
                 setFocusTarget(null);
                 router.push(`/travel?id=${e.target.value}`);
               }}
-              className="max-w-[148px] truncate rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-plum focus:border-lavender focus:outline-none"
+              className="max-w-[125px] truncate rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-semibold text-plum focus:border-lavender focus:outline-none sm:max-w-[148px] sm:px-2.5"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -281,33 +296,33 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
               type="button"
               onClick={() => setExportModalOpen(true)}
               title="Export to Google Maps, Notion Markdown, or PDF"
-              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 sm:px-2.5"
             >
               <Download className="h-3 w-3 text-rose-accent" />
-              <span>Export</span>
+              <span className="hidden sm:inline">Export</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
               title="Share link or migrate to online workspace"
-              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 sm:px-2.5"
             >
               <Cloud className="h-3 w-3 text-lavender" />
-              <span>Share</span>
+              <span className="hidden sm:inline">Share</span>
             </button>
 
             {aiMode === "demo" && (
               <span
                 title="Add GEMINI_API_KEY in .env.local for live Gemini AI"
-                className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-0.5 font-mono text-[10px] text-plum-600"
+                className="hidden items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-0.5 font-mono text-[10px] text-plum-600 sm:inline-flex"
               >
                 <Info className="h-2.5 w-2.5 text-lavender" />
                 demo
               </span>
             )}
             {aiMode === "gemini" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-pearl-mist px-2 py-0.5 font-mono text-[10px] text-plum">
+              <span className="hidden items-center gap-1 rounded-full bg-pearl-mist px-2 py-0.5 font-mono text-[10px] text-plum sm:inline-flex">
                 <Sparkles className="h-2.5 w-2.5 text-lavender" />
                 live
               </span>
@@ -322,7 +337,7 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
               <PerlaLogo size={36} />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="truncate font-display text-[24px] font-semibold leading-tight tracking-tight text-plum">
+                  <h1 className="truncate font-display text-[26px] font-normal leading-tight tracking-tight text-plum">
                     {activeProject.name}
                   </h1>
                   <span
@@ -498,10 +513,10 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
           )}
         </header>
 
-        {/* Colorful Curated 3-Tab Switcher */}
+        {/* Desktop 3-Tab Switcher (Mobile uses the thumb-friendly bottom app bar) */}
         <nav
-          aria-label="PERLA workspace views"
-          className="border-b border-lilac-200/80 bg-lilac-50 px-4 py-2.5"
+          aria-label="perla workspace views"
+          className="hidden border-b border-lilac-200/80 bg-lilac-50 px-4 py-2.5 lg:block"
         >
           <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-lilac-200 bg-white p-1 shadow-soft-sm">
             <button
@@ -630,45 +645,137 @@ export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
         </div>
       </aside>
 
-      {/* Right Interactive Map + Hovering Smart Travel Agent */}
-      <main className="relative flex-1 bg-lilac-100">
-        <MapCanvas
-          projectId={activeProject.id}
-          destination={activeProject.destination}
-          activeTab={activeTab}
-          hotel={activeProject.hotel || null}
-          pearls={activeProject.pearls}
-          itinerary={activeProject.itinerary}
-          timelyEvents={activeProject.timelyEvents?.events || []}
-          hiddenPearls={activeProject.recommendations?.hiddenPearls || []}
-          selectedDay={selectedDay}
-          onSelectDay={setSelectedDay}
-          focusTarget={focusTarget}
-          onSelectPearl={handleSelectPearl}
-          onSaveHiddenPearl={handleSaveHidden}
-          onSaveTimelyEvent={handleSaveEvent}
-        />
-
-        {/* Hovering Smart Travel Agent docked on the right side of the map */}
-        <HoveringTravelAgent
-          projectBrief={projectBrief}
-          pearls={activeProject.pearls}
-          onAddPearl={(pearl) => addPearlToProject(activeProject.id, pearl)}
-          onSelectPearl={handleSelectPearl}
-          onSetHotel={handleSetHotelFromAgent}
-          onAiModeDetected={setAiMode}
-        />
-
-        {/* Soft Confirmation Toast */}
-        {toast && (
-          <div className="pointer-events-none absolute bottom-6 left-1/2 z-[600] -translate-x-1/2">
-            <div className="inline-flex items-center gap-2 rounded-full border border-lilac-300 bg-plum px-4 py-2 text-xs font-medium text-white shadow-soft-hover">
-              <CheckCircle2 className="h-4 w-4 text-lilac-200" />
-              {toast}
-            </div>
+      {/* Right Interactive Map + Desktop-only Hovering Perla Assistant */}
+      <main
+        className={`${
+          mobileView === "map" ? "flex" : "hidden"
+        } relative min-h-0 flex-1 flex-col bg-lilac-100 lg:flex`}
+      >
+        {/* Compact Mobile Map Top Bar */}
+        <div className="flex items-center justify-between border-b border-lilac-200/80 bg-paper-cream/95 px-3 py-2 backdrop-blur-sm lg:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <PerlaLogo size={24} />
+            <span className="truncate font-display text-lg text-plum">
+              {activeProject.name}
+            </span>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setMobileView("plan")}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-3 py-1 text-[11px] font-semibold text-plum shadow-soft-sm"
+          >
+            Back to Plan
+          </button>
+        </div>
+
+        <div className="relative flex-1">
+          <MapCanvas
+            projectId={activeProject.id}
+            destination={activeProject.destination}
+            activeTab={activeTab}
+            hotel={activeProject.hotel || null}
+            pearls={activeProject.pearls}
+            itinerary={activeProject.itinerary}
+            timelyEvents={activeProject.timelyEvents?.events || []}
+            hiddenPearls={activeProject.recommendations?.hiddenPearls || []}
+            selectedDay={selectedDay}
+            onSelectDay={setSelectedDay}
+            focusTarget={focusTarget}
+            onSelectPearl={handleSelectPearl}
+            onSaveHiddenPearl={handleSaveHidden}
+            onSaveTimelyEvent={handleSaveEvent}
+          />
+
+          {/* Hovering Perla Assistant docked on right side of map (hidden on mobile) */}
+          <HoveringTravelAgent
+            projectBrief={projectBrief}
+            pearls={activeProject.pearls}
+            onAddPearl={(pearl) => addPearlToProject(activeProject.id, pearl)}
+            onSelectPearl={handleSelectPearl}
+            onSetHotel={handleSetHotelFromAgent}
+            onAiModeDetected={setAiMode}
+          />
+        </div>
       </main>
+
+      {/* Mobile App Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile app navigation"
+        className="shrink-0 border-t border-lilac-200 bg-paper-cream/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-10px_rgba(38,22,62,0.12)] backdrop-blur-md lg:hidden"
+      >
+        <div className="grid grid-cols-4 gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("pearls");
+              setMobileView("plan");
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+              mobileView === "plan" && activeTab === "pearls"
+                ? "bg-lavender text-white shadow-soft-sm"
+                : "text-plum-600"
+            }`}
+          >
+            <Compass className="h-4 w-4" />
+            <span>Pearls ({activeProject.pearls.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("itinerary");
+              setMobileView("plan");
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+              mobileView === "plan" && activeTab === "itinerary"
+                ? "bg-rose-accent text-white shadow-soft-sm"
+                : "text-plum-600"
+            }`}
+          >
+            <Route className="h-4 w-4" />
+            <span>Itinerary</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("hidden");
+              setMobileView("plan");
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+              mobileView === "plan" && activeTab === "hidden"
+                ? "bg-pearl-mist text-plum shadow-soft-sm"
+                : "text-plum-600"
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>Along Way</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileView("map")}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition ${
+              mobileView === "map"
+                ? "bg-plum text-white shadow-soft-sm"
+                : "text-plum-600"
+            }`}
+          >
+            <MapIcon className="h-4 w-4" />
+            <span>Map</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Soft Confirmation Toast (visible on both Mobile & Desktop views) */}
+      {toast && (
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-[700] -translate-x-1/2 lg:bottom-6">
+          <div className="inline-flex max-w-[90vw] items-center gap-2 rounded-full border border-lilac-300 bg-plum px-4 py-2 text-xs font-medium text-white shadow-soft-hover">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-lilac-200" />
+            <span className="truncate">{toast}</span>
+          </div>
+        </div>
+      )}
 
       <ProjectFormModal
         open={editModalOpen}

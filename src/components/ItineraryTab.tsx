@@ -1106,7 +1106,7 @@ export function ItineraryTab({
                               </div>
                             </div>
 
-                            <p className="mt-0.5 font-pearl text-[21px] font-semibold leading-tight text-plum transition-colors group-hover:text-lavender-700">
+                            <p className="mt-0.5 font-pearl text-[22px] font-normal italic leading-tight text-plum transition-colors group-hover:text-lavender-700">
                               {stop.name}
                             </p>
                             <p className="mt-0.5 flex items-center gap-1 text-[11px] text-plum-600">

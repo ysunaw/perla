@@ -111,8 +111,8 @@ export function TravelFolderHub() {
             <PerlaLogo size={42} />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="font-logo text-[24px] font-semibold uppercase tracking-[0.22em] text-plum">
-                  PERLA
+                <span className="font-logo text-[32px] font-normal lowercase leading-none tracking-[-0.02em] text-plum">
+                  perla
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-lilac-300/80 bg-lilac-100 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-plum-700">
                   <FolderHeart className="h-3 w-3 text-lavender" />
@@ -175,9 +175,9 @@ export function TravelFolderHub() {
               <Sparkles className="h-3.5 w-3.5 text-lavender" />
               <span>The last travel planning app you&apos;ll ever need</span>
             </div>
-            <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight text-plum sm:text-5xl">
-              Meet Perla, your{" "}
-              <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl text-[42px] font-semibold text-transparent sm:text-[54px]">
+            <h1 className="font-display text-4xl font-normal leading-[1.08] tracking-tight text-plum sm:text-5xl">
+              Meet <span className="lowercase">perla</span>, your{" "}
+              <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl italic text-transparent">
                 travel planning journal.
               </span>
             </h1>
@@ -327,7 +327,7 @@ export function TravelFolderHub() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-plum-400">
                         Journal Note &amp; Vibe
                       </span>
-                      <p className="mt-1 line-clamp-3 font-pearl text-[18px] leading-[1.28] text-plum-800">
+                      <p className="mt-1 line-clamp-3 font-pearl text-[19px] italic leading-[1.3] text-plum-800">
                         {project.instructions ||
                           "No notes yet — tap edit to jot down your pace, dream cafes, and must-hits~"}
                       </p>

@@ -193,7 +193,7 @@ export function HoveringTravelAgent({
 
   if (!open) {
     return (
-      <div className="pointer-events-none absolute right-4 top-16 z-[550] flex flex-col items-end font-sans">
+      <div className="pointer-events-none absolute right-4 top-16 z-[550] hidden flex-col items-end font-sans lg:flex">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -218,7 +218,7 @@ export function HoveringTravelAgent({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] flex w-[345px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-lilac-300 bg-white/96 font-sans shadow-soft-hover backdrop-blur-md sm:w-[372px]"
+      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] hidden w-[345px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-3xl border border-lilac-300 bg-white/96 font-sans shadow-soft-hover backdrop-blur-md sm:w-[372px] lg:flex"
       aria-label="Perla Assistant"
     >
       {/* Classic Clean Assistant Header */}

@@ -580,7 +580,7 @@ export default function LeafletMap({
                         {pearl.neighborhood}
                       </span>
                     </div>
-                    <h3 className="font-pearl text-[22px] font-semibold leading-tight text-plum">
+                    <h3 className="font-pearl text-[22px] font-normal italic leading-tight text-plum">
                       {pearl.name}
                     </h3>
                     <p className="mt-1.5 text-xs leading-relaxed text-plum-700">

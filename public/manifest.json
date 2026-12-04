@@ -1,0 +1,18 @@
+{
+  "name": "perla — travel planning journal",
+  "short_name": "perla",
+  "description": "The last travel planning app you'll ever need. Save spots, pin your hotel, and turn scattered ideas into smart day-by-day routes.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FDFBF7",
+  "theme_color": "#7251FF",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
