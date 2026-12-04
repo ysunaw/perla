@@ -68,6 +68,22 @@ export function DateRangePicker({
   const [viewMonth, setViewMonth] = useState(initialMonth.month);
   const [selectingEnd, setSelectingEnd] = useState(false);
 
+  const today = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const day = now.getDate();
+    return { year, month, day, iso: toIsoDate(year, month, day) };
+  }, []);
+
+  const isViewingTodayMonth =
+    viewYear === today.year && viewMonth === today.month;
+
+  const jumpToToday = () => {
+    setViewYear(today.year);
+    setViewMonth(today.month);
+  };
+
   const monthLabel = useMemo(() => {
     const d = new Date(viewYear, viewMonth, 1);
     return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -213,16 +229,8 @@ export function DateRangePicker({
 
           {/* Interactive Mini Calendar Grid */}
           <div className="rounded-2xl border border-lilac-200 bg-white p-2.5">
-            <div className="mb-2 flex items-center justify-between">
-              <button
-                type="button"
-                onClick={goPrevMonth}
-                aria-label="Previous month"
-                className="rounded-lg p-1 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <div className="flex flex-col items-center">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex flex-col pl-1">
                 <span className="text-xs font-bold text-plum">{monthLabel}</span>
                 {value.startDate && value.endDate && (
                   <span className="text-[10px] font-medium text-lavender-dark">
@@ -238,14 +246,37 @@ export function DateRangePicker({
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={goNextMonth}
-                aria-label="Next month"
-                className="rounded-lg p-1 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={jumpToToday}
+                  title={`Jump to today (${today.iso})`}
+                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                    isViewingTodayMonth
+                      ? "border-lilac-200 bg-lilac-50 text-plum-600 hover:border-lavender hover:text-lavender-700"
+                      : "border-lavender/40 bg-lilac-100 text-lavender-700 hover:border-lavender hover:bg-lavender hover:text-white"
+                  }`}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  onClick={goPrevMonth}
+                  aria-label="Previous month"
+                  className="rounded-lg p-1 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNextMonth}
+                  aria-label="Next month"
+                  className="rounded-lg p-1 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="mb-1 grid grid-cols-7 text-center font-mono text-[10px] text-plum-400">
@@ -259,6 +290,7 @@ export function DateRangePicker({
                 if (!cell) return <span key={`empty-${idx}`} />;
                 const isStart = cell.iso === value.startDate;
                 const isEnd = cell.iso === value.endDate;
+                const isToday = cell.iso === today.iso;
                 const inRange =
                   Boolean(value.startDate && value.endDate) &&
                   cell.iso > value.startDate &&
@@ -269,15 +301,26 @@ export function DateRangePicker({
                     key={cell.iso}
                     type="button"
                     onClick={() => handleDayClick(cell.iso)}
-                    className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] transition ${
+                    title={isToday ? "Today" : undefined}
+                    className={`relative mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] transition ${
                       isStart || isEnd
                         ? "bg-lavender font-bold text-white shadow-soft-sm"
                         : inRange
                           ? "bg-lilac-200/85 font-semibold text-plum"
-                          : "text-plum-700 hover:bg-lilac-100"
+                          : isToday
+                            ? "bg-lilac-50 font-bold text-lavender-700 ring-1 ring-lavender/70 hover:bg-lilac-100"
+                            : "text-plum-700 hover:bg-lilac-100"
                     }`}
                   >
                     {cell.day}
+                    {isToday && (
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute bottom-0.5 h-1 w-1 rounded-full ${
+                          isStart || isEnd ? "bg-white" : "bg-lavender"
+                        }`}
+                      />
+                    )}
                   </button>
                 );
               })}
