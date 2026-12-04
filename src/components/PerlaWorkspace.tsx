@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
 import { CityStampIcon } from "./CityStampIcon";
+import { Y2KSparkleSticker } from "./Y2KStickers";
 import { MapCanvas } from "./MapCanvas";
 import type { MapFocusTarget } from "./LeafletMap";
 import { PearlsTab } from "./PearlsTab";
@@ -457,10 +458,10 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
       <aside
         className={`${
           mobileView === "plan" ? "flex" : "hidden"
-        } min-h-0 flex-1 w-full shrink-0 flex-col bg-paper perla-dotgrid lg:flex lg:h-full lg:w-[445px] lg:flex-none lg:border-r lg:border-lilac-200 xl:w-[475px]`}
+        } min-h-0 flex-1 w-full shrink-0 flex-col bg-paper perla-dotgrid perla-journal-spine lg:flex lg:h-full lg:w-[445px] lg:flex-none lg:border-r lg:border-lilac-200 xl:w-[475px]`}
       >
-        {/* Signature Project Color Ribbon */}
-        <div className={`h-1.5 w-full shrink-0 ${accentStyle.bg}`} />
+        {/* Signature Project Color Ribbon with Y2K Gloss */}
+        <div className={`perla-y2k-gloss h-2 w-full shrink-0 ${accentStyle.bg}`} />
 
         {/* Soft Lavender Breadcrumb + Project Switcher + Online Share */}
         <div className="flex items-center justify-between gap-2 border-b border-lilac-200/80 bg-paper-cream/90 px-3 py-2 backdrop-blur-sm sm:px-4">
@@ -570,21 +571,33 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
         <header className="border-b border-lilac-200/80 bg-white/95 px-4 py-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-3">
-              <PerlaLogo size={36} />
+              {/* Unique Per-Trip Postage Stamp Icon (updates with each folder & stamp choice) */}
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(true)}
+                title="Change city stamp, color theme, or trip brief"
+                aria-label={`Change ${activeProject.name} city stamp`}
+                className="perla-stamp group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl p-1.5 transition-transform duration-200 hover:-rotate-3 hover:scale-105"
+              >
+                <CityStampIcon
+                  stamp={activeProject.emoji}
+                  destination={activeProject.destination}
+                  name={activeProject.name}
+                  size={34}
+                />
+                <Y2KSparkleSticker
+                  size={16}
+                  className="absolute -right-1.5 -top-1.5 rotate-12 transition-transform group-hover:scale-110"
+                />
+              </button>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="truncate font-display text-[26px] font-normal leading-tight tracking-tight text-plum">
                     {activeProject.name}
                   </h1>
                   <span
-                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
+                    className={`perla-y2k-gloss inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
                   >
-                    <CityStampIcon
-                      stamp={activeProject.emoji}
-                      destination={activeProject.destination}
-                      name={activeProject.name}
-                      size={16}
-                    />
                     {activeProject.destination.split(",")[0]}
                   </span>
                 </div>
@@ -962,7 +975,14 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
         {/* Compact Mobile Map Top Bar */}
         <div className="flex items-center justify-between border-b border-lilac-200/80 bg-paper-cream/95 px-3 py-2 backdrop-blur-sm lg:hidden">
           <div className="flex min-w-0 items-center gap-2">
-            <PerlaLogo size={24} />
+            <span className="perla-stamp flex h-7 w-7 shrink-0 items-center justify-center rounded-lg p-0.5">
+              <CityStampIcon
+                stamp={activeProject.emoji}
+                destination={activeProject.destination}
+                name={activeProject.name}
+                size={20}
+              />
+            </span>
             <span className="truncate font-display text-lg text-plum">
               {activeProject.name}
             </span>

@@ -893,9 +893,9 @@ export default function LeafletMap({
         </div>
       )}
 
-      {/* Subtle Floating Map Pin Counter */}
+      {/* Subtle Floating Map Pin Counter (tucked neatly beside zoom controls so top-right hosts the Perla Bookmark) */}
       {!showItineraryOverlay && (
-        <div className="pointer-events-none absolute right-4 top-4 z-[450] hidden items-center gap-2 rounded-full border border-lilac-200 bg-white/90 px-3.5 py-1.5 text-xs font-medium text-plum-700 shadow-soft backdrop-blur-md sm:flex">
+        <div className="pointer-events-none absolute left-14 top-3.5 z-[450] hidden items-center gap-2 rounded-full border border-lilac-200 bg-paper-cream/95 px-3.5 py-1.5 text-xs font-medium text-plum-700 shadow-soft backdrop-blur-md sm:flex">
           <MapPin className="h-3.5 w-3.5 text-lavender" />
           <span>
             <strong className="font-semibold text-plum">{pearls.length}</strong>{" "}

@@ -24,6 +24,12 @@ import {
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
 import { CityStampIcon } from "./CityStampIcon";
+import {
+  RetroPostmarkStamp,
+  Y2KHeartSticker,
+  Y2KSparkleSticker,
+  Y2KStarSticker,
+} from "./Y2KStickers";
 import { ProjectFormModal } from "./ProjectFormModal";
 import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
@@ -367,9 +373,9 @@ export function TravelFolderHub() {
 
       {/* Main Master Travel Folder Body */}
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
-        {/* Soft Notebook Hero Card with Washi Tape */}
+        {/* Soft Notebook Hero Card with Washi Tape & Y2K Journal Stickers */}
         <section className="relative mb-9 flex flex-col justify-between gap-6 rounded-3xl border border-lilac-200 bg-paper-cream/95 p-6 shadow-soft backdrop-blur-sm sm:p-8 lg:flex-row lg:items-end">
-          {/* Decorative translucent washi tape strip */}
+          {/* Decorative translucent washi tape strips */}
           <span
             aria-hidden="true"
             className="perla-washi-lilac pointer-events-none absolute -top-2.5 left-10 h-5 w-24 -rotate-2 rounded-sm"
@@ -377,6 +383,20 @@ export function TravelFolderHub() {
           <span
             aria-hidden="true"
             className="perla-washi-matcha pointer-events-none absolute -top-2 right-12 hidden h-5 w-20 rotate-2 rounded-sm sm:block"
+          />
+          {/* Cute 2000s puffy die-cut stickers + subtle postmark */}
+          <Y2KStarSticker
+            size={30}
+            className="absolute -left-3.5 -top-3.5 -rotate-12"
+          />
+          <Y2KSparkleSticker
+            size={24}
+            className="absolute -bottom-2.5 right-6 hidden rotate-12 sm:block"
+          />
+          <RetroPostmarkStamp
+            label="PERLA POST"
+            sub="2000s"
+            className="absolute -top-4 right-36 hidden rotate-12 lg:inline-flex"
           />
 
           <div className="max-w-2xl">
@@ -441,7 +461,7 @@ export function TravelFolderHub() {
                 {/* Soft Physical Folder Tab */}
                 <div className="flex items-end justify-between px-3">
                   <div
-                    className={`inline-flex items-center gap-1.5 rounded-t-2xl border border-b-0 px-3.5 py-1.5 font-mono text-[11px] font-medium ${accentStyle.tabBg} ${accentStyle.border} ${accentStyle.text}`}
+                    className={`perla-y2k-gloss inline-flex items-center gap-1.5 rounded-t-2xl border border-b-0 px-3.5 py-1.5 font-mono text-[11px] font-medium ${accentStyle.tabBg} ${accentStyle.border} ${accentStyle.text}`}
                   >
                     <span className="opacity-65">
                       {String(idx + 1).padStart(2, "0")}
@@ -492,9 +512,9 @@ export function TravelFolderHub() {
                   href={`/travel?id=${project.id}`}
                   className="flex flex-1 flex-col overflow-hidden rounded-3xl rounded-tl-none border border-lilac-200 bg-white shadow-soft transition-all duration-200 hover:-translate-y-1 hover:border-lilac-300 hover:shadow-soft-hover"
                 >
-                  {/* Muted Pastel Cover Header */}
+                  {/* Muted Pastel Cover Header with Y2K Glossy Stationery Sheen */}
                   <div
-                    className={`flex items-start justify-between gap-3 border-b px-5 py-4 ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
+                    className={`perla-y2k-gloss flex items-start justify-between gap-3 border-b px-5 py-4 ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
                   >
                     <div className="min-w-0">
                       <h2 className="font-display text-[26px] font-normal leading-tight tracking-tight">
@@ -519,13 +539,29 @@ export function TravelFolderHub() {
                       </div>
                     </div>
 
-                    <span className="perla-stamp flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl p-1.5 transition-transform duration-200 group-hover:-rotate-3 group-hover:scale-105">
+                    <span className="perla-stamp relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl p-1.5 transition-transform duration-200 group-hover:-rotate-3 group-hover:scale-105">
                       <CityStampIcon
                         stamp={project.emoji}
                         destination={project.destination}
                         name={project.name}
                         size={36}
                       />
+                      {idx % 3 === 0 ? (
+                        <Y2KStarSticker
+                          size={18}
+                          className="absolute -bottom-2 -right-2 rotate-12"
+                        />
+                      ) : idx % 3 === 1 ? (
+                        <Y2KHeartSticker
+                          size={17}
+                          className="absolute -bottom-1.5 -right-1.5 -rotate-12"
+                        />
+                      ) : (
+                        <Y2KSparkleSticker
+                          size={17}
+                          className="absolute -bottom-1.5 -right-1.5 rotate-6"
+                        />
+                      )}
                     </span>
                   </div>
 

@@ -14,6 +14,7 @@ export interface TravelFolderRepository {
 const KEYS = {
   projects: "perla:v2:travel-projects",
   initialized: "perla:v2:initialized",
+  restoredDemoV3: "perla:v2:restored-demo-v3",
   // Legacy v1 keys for seamless migration of existing Tokyo pearls
   legacyPearls: "perla:v1:pearls",
 } as const;
@@ -71,13 +72,28 @@ export class LocalStorageTravelRepository implements TravelFolderRepository {
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed as TravelProject[];
+        const current = parsed as TravelProject[];
+        // One-time non-destructive restore of multi-folder demo trips (CDMX, Paris, Seoul, Lisbon, Tokyo)
+        if (!safeGetItem(KEYS.restoredDemoV3)) {
+          const existingIds = new Set(current.map((p) => p.id));
+          const missingSeeds = SEED_TRAVEL_PROJECTS.filter(
+            (seed) => !existingIds.has(seed.id)
+          ).map((seed) => ({ ...seed }));
+          const merged = [...current, ...missingSeeds];
+          safeSetItem(KEYS.restoredDemoV3, "true");
+          if (missingSeeds.length > 0) {
+            this.saveProjects(merged);
+          }
+          return merged;
+        }
+        return current;
       }
     } catch {
       // Fallback to seed on corrupted JSON
     }
 
     this.saveProjects(SEED_TRAVEL_PROJECTS);
+    safeSetItem(KEYS.restoredDemoV3, "true");
     return SEED_TRAVEL_PROJECTS;
   }
 

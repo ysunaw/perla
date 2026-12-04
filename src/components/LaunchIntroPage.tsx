@@ -12,6 +12,12 @@ import {
   User,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
+import {
+  RetroPostmarkStamp,
+  Y2KHeartSticker,
+  Y2KSparkleSticker,
+  Y2KStarSticker,
+} from "./Y2KStickers";
 
 interface LaunchIntroPageProps {
   projectCount: number;
@@ -112,12 +118,16 @@ export function LaunchIntroPage({
           </button>
         </div>
 
-        {/* 3 Minimalist Feature Preview Cards taped like journal clippings */}
+        {/* 3 Minimalist Feature Preview Cards taped like Y2K journal clippings */}
         <div className="mt-12 grid w-full max-w-4xl grid-cols-1 gap-5 text-left sm:grid-cols-3">
           <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 pt-6 shadow-soft backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5">
             <span
               aria-hidden="true"
               className="perla-washi-lilac pointer-events-none absolute -top-2.5 left-7 h-4 w-20 -rotate-2"
+            />
+            <Y2KStarSticker
+              size={24}
+              className="absolute -right-2 -top-2.5 rotate-12"
             />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-lilac-100 text-lavender">
               <MapPin className="h-4 w-4" />
@@ -139,6 +149,10 @@ export function LaunchIntroPage({
               aria-hidden="true"
               className="perla-washi-butter pointer-events-none absolute -top-2.5 left-1/2 h-4 w-20 -translate-x-1/2 rotate-1"
             />
+            <Y2KHeartSticker
+              size={22}
+              className="absolute -bottom-2 -right-2 -rotate-12"
+            />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-butter-soft text-butter-ink">
               <BedDouble className="h-4 w-4" />
             </span>
@@ -158,6 +172,15 @@ export function LaunchIntroPage({
             <span
               aria-hidden="true"
               className="perla-washi-rose pointer-events-none absolute -top-2.5 right-7 h-4 w-20 rotate-2"
+            />
+            <Y2KSparkleSticker
+              size={22}
+              className="absolute -left-2 -top-2.5 -rotate-12"
+            />
+            <RetroPostmarkStamp
+              label="AIR MAIL"
+              sub="PERLA"
+              className="absolute -bottom-3 -right-3 hidden rotate-12 sm:inline-flex"
             />
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-rose-soft text-rose-ink">
               <Route className="h-4 w-4" />

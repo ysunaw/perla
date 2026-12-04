@@ -19,6 +19,7 @@ import {
   ProjectBrief,
 } from "@/types/perla";
 import { PerlaLogo } from "./PerlaLogo";
+import { Y2KSparkleSticker, Y2KStarSticker } from "./Y2KStickers";
 import { askTravelAgentApi } from "@/lib/apiClient";
 import { extractFirstUrl } from "@/lib/exportTrip";
 
@@ -193,24 +194,49 @@ export function HoveringTravelAgent({
 
   if (!open) {
     return (
-      <div className="pointer-events-none absolute right-4 top-16 z-[550] hidden flex-col items-end font-sans lg:flex">
+      <div className="pointer-events-none absolute right-6 top-0 z-[550] hidden flex-col items-center font-sans lg:flex">
+        {/* Hanging Silk / Paper Journal Bookmark tucked into top edge of the map */}
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open Perla Assistant"
-          className="pointer-events-auto group flex items-center gap-2.5 rounded-full border border-lilac-300 bg-white/95 py-2 pl-2.5 pr-4 shadow-soft-hover backdrop-blur-md transition hover:-translate-y-0.5 hover:border-lavender"
+          className="pointer-events-auto group relative flex flex-col items-center transition-transform duration-200 hover:translate-y-1.5 focus:outline-none"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-iris-grad text-white shadow-soft-sm transition-transform group-hover:scale-105">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <div className="text-left">
-            <p className="text-xs font-semibold tracking-tight text-plum">
-              Perla Assistant
-            </p>
-            <p className="text-[10px] font-medium text-plum-600">
-              Smart paste &amp; trip help
-            </p>
+          {/* Swallowtail Bookmark Ribbon Body */}
+          <div className="perla-hanging-bookmark perla-y2k-gloss relative w-[124px] bg-iris-grad px-2.5 pb-6 pt-2.5 text-center text-white shadow-[0_12px_26px_-8px_rgba(38,22,62,0.34)]">
+            {/* Inner stitched stationery border */}
+            <div className="pointer-events-none absolute inset-x-1.5 bottom-4 top-1 rounded-b-sm border-x border-b border-dashed border-white/45" />
+
+            {/* Glossy Y2K chrome eyelet hole + silk thread */}
+            <div className="mx-auto mb-1.5 flex flex-col items-center">
+              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-white/90 bg-plum/30 shadow-inner">
+                <span className="h-1.5 w-1.5 rounded-full bg-paper-cream" />
+              </span>
+            </div>
+
+            <div className="relative flex flex-col items-center">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white backdrop-blur-xs">
+                <Sparkles className="h-2.5 w-2.5" />
+                Bookmark
+              </span>
+              <p className="mt-1.5 font-display text-[17px] leading-none tracking-tight text-white drop-shadow-[0_1px_1px_rgba(38,22,62,0.2)]">
+                Perla Assistant
+              </p>
+              <p className="mt-1 text-[9.5px] font-medium text-white/90">
+                Paste links &amp; ask
+              </p>
+            </div>
           </div>
+
+          {/* Cute puffy Y2K star charm sticker perched on the bookmark edge */}
+          <Y2KStarSticker
+            size={24}
+            className="absolute -left-2.5 top-8 -rotate-12 transition-transform duration-200 group-hover:rotate-6 group-hover:scale-110"
+          />
+          <Y2KSparkleSticker
+            size={18}
+            className="absolute -right-2 bottom-4 rotate-12 transition-transform duration-200 group-hover:scale-110"
+          />
         </button>
       </div>
     );
@@ -218,16 +244,25 @@ export function HoveringTravelAgent({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-16 right-4 top-16 z-[550] hidden w-[345px] max-w-[calc(100vw-2rem)] flex-col rounded-3xl border border-lilac-300 bg-white/96 font-sans shadow-soft-hover backdrop-blur-md sm:w-[372px] lg:flex"
+      className="pointer-events-auto absolute bottom-14 right-5 top-5 z-[550] hidden w-[348px] max-w-[calc(100vw-2rem)] flex-col rounded-3xl border border-lilac-300 bg-paper-cream/98 font-sans shadow-soft-hover backdrop-blur-md sm:w-[376px] lg:flex"
       aria-label="Perla Assistant"
     >
-      {/* Peeking Washi Tape Accent */}
+      {/* Peeking Ribbon Bookmark Tab + Washi Tape on top of opened journal slip */}
       <span
         aria-hidden="true"
-        className="perla-washi-lilac pointer-events-none absolute -top-2 left-1/2 z-10 h-4 w-16 -translate-x-1/2 -rotate-1"
+        className="perla-washi-lilac pointer-events-none absolute -top-2 left-10 z-10 h-4 w-16 -rotate-2"
       />
-      {/* Classic Clean Assistant Header */}
-      <div className="flex items-center justify-between rounded-t-3xl border-b border-dashed border-lilac-200 bg-lilac-100/80 px-4 py-3">
+      <span
+        aria-hidden="true"
+        className="perla-bookmark-ribbon pointer-events-none absolute -top-2.5 right-7 z-10 h-6 w-4 bg-iris-grad shadow-soft-sm"
+      />
+      <Y2KStarSticker
+        size={22}
+        className="absolute -left-2.5 -top-2.5 z-20 -rotate-12"
+      />
+
+      {/* Retro-Modern Journal Slip Header */}
+      <div className="perla-y2k-gloss flex items-center justify-between rounded-t-3xl border-b border-dashed border-lilac-300/80 bg-pearl-mist/85 px-4 py-3">
         <div className="flex items-center gap-2.5">
           <PerlaLogo size={28} />
           <div>
@@ -235,7 +270,9 @@ export function HoveringTravelAgent({
               <h3 className="text-sm font-semibold tracking-tight text-plum">
                 Perla Assistant
               </h3>
-              <span className="h-2 w-2 rounded-full bg-matcha-ink/70" />
+              <span className="rounded-full bg-white/80 px-1.5 py-0.2 font-mono text-[9px] font-semibold uppercase tracking-wider text-lavender-700">
+                Bookmark
+              </span>
             </div>
             <p className="text-[11px] text-plum-600">
               Paste links, set hotel, or ask anything
@@ -246,7 +283,8 @@ export function HoveringTravelAgent({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="Minimize Perla Assistant"
+          aria-label="Tuck bookmark back in"
+          title="Tuck bookmark back in"
           className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-plum shadow-soft-sm transition hover:bg-lilac-50"
         >
           <Minimize2 className="h-3.5 w-3.5" />
