@@ -171,22 +171,21 @@ export function TravelFolderHub() {
           />
 
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-pearl-mist px-3 py-1 text-xs font-bold text-plum-700">
+            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-pearl-mist px-3 py-1 text-xs font-semibold text-plum-700">
               <Sparkles className="h-3.5 w-3.5 text-lavender" />
-              <span>Your Master Travel Directory</span>
+              <span>The last travel planning app you&apos;ll ever need</span>
             </div>
-            <h1 className="font-display text-4xl font-semibold leading-[1.1] tracking-tight text-plum sm:text-5xl">
-              Every trip gets its own{" "}
-              <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl text-[42px] font-semibold text-transparent sm:text-[52px]">
-                Pearl Map.
+            <h1 className="font-display text-4xl font-semibold leading-[1.12] tracking-tight text-plum sm:text-5xl">
+              Meet Perla, your{" "}
+              <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl text-[42px] font-semibold text-transparent sm:text-[54px]">
+                travel planning journal.
               </span>
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-plum-700/90">
-              Keep all your upcoming adventures inside one cozy{" "}
-              <span className="font-bold text-plum">Travel</span> journal. Name
-              a trip, jot down dates, target neighborhoods, and your high-level
-              vibe — then crack it open to shuck spots, cluster routes, and
-              uncover detours along the way.
+              Keep every trip, saved link, and travel note in one effortless
+              place. Drop in spots from Instagram, TikTok, or Google Maps, pin
+              your hotel, and turn scattered ideas into smart day-by-day routes
+              — with local gems and detours discovered along the way.
             </p>
           </div>
 
