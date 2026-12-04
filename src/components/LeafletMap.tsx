@@ -78,47 +78,46 @@ function getDestinationFallbackCenter(destination: string): [number, number] {
 }
 
 /**
- * Jewel-toned abstracted oyster shell medallion marker for saved Pearls.
+ * Minimalist hand-drawn ink & watercolor Pearl pin for saved spots.
+ * Features a subtle offset watercolor fill, fine plum-ink outline,
+ * cream pearl center, and a sketched circle mark when selected.
  */
 function createPearlIcon(
   isSelected: boolean,
   accentHex = "#7251FF"
 ): L.DivIcon {
-  const size = isSelected ? 46 : 38;
-  const ringBg = isSelected
-    ? `linear-gradient(135deg,#FFFDF9,${accentHex}38)`
-    : "#FFFFFF";
-  const safeId = accentHex.replace(/[^a-z0-9]/gi, "");
-  const gradId = `pm-${isSelected ? "s" : "n"}-${safeId}`;
+  const width = isSelected ? 38 : 30;
+  const height = isSelected ? 46 : 38;
 
   const html = `
     <div style="
       position:relative;
-      width:${size}px;
-      height:${size}px;
-      border-radius:9999px;
-      background:${ringBg};
-      border:${isSelected ? `2.5px solid ${accentHex}` : `1.5px solid ${accentHex}99`};
-      box-shadow:${
-        isSelected
-          ? `0 0 0 5px ${accentHex}35, 0 10px 20px -4px rgba(36,17,59,0.28)`
-          : "0 6px 16px -4px rgba(36,17,59,0.26)"
-      };
+      width:${width}px;
+      height:${height}px;
       display:flex;
       align-items:center;
       justify-content:center;
+      transition:transform 160ms ease;
+      transform:${isSelected ? "translateY(-3px)" : "none"};
     ">
-      <svg width="${Math.round(size * 0.74)}" height="${Math.round(size * 0.74)}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="${gradId}" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="${accentHex}"/>
-            <stop offset="100%" stop-color="${accentHex}" stop-opacity="0.72"/>
-          </linearGradient>
-        </defs>
-        <path d="M32 56C25.5 56 21.8 52.8 18.8 47.4C14.2 44.5 9.2 38.6 8.6 30.8C8 22.8 12.6 16.4 18.4 13.8C21.8 9.2 26.8 7.5 32 7.5C37.2 7.5 42.2 9.2 45.6 13.8C51.4 16.4 56 22.8 55.4 30.8C54.8 38.6 49.8 44.5 45.2 47.4C42.2 52.8 38.5 56 32 56Z" fill="url(#${gradId})" stroke="#24113B" stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M32 50C25 50 17 42.2 16.5 32.2C16 23.8 22.8 16.8 32 16.8C41.2 16.8 48 23.8 47.5 32.2C47 42.2 39 50 32 50Z" fill="#FFFFFF" fill-opacity="0.82"/>
-        <circle cx="32" cy="36.2" r="8" fill="#FFFFFF" stroke="#24113B" stroke-width="2"/>
-        <circle cx="29.3" cy="33.6" r="2.2" fill="${accentHex}" fill-opacity="0.45"/>
+      <svg width="${width}" height="${height}" viewBox="0 0 36 44" fill="none" xmlns="http://www.w3.org/2000/svg" style="overflow:visible;">
+        <!-- Soft paper shadow under pin tip -->
+        <ellipse cx="18" cy="40.4" rx="${isSelected ? "6.6" : "5.4"}" ry="2.1" fill="#26163E" fill-opacity="${isSelected ? "0.24" : "0.18"}"/>
+        ${
+          isSelected
+            ? `<ellipse cx="18" cy="40.4" rx="11.4" ry="4.1" fill="${accentHex}" fill-opacity="0.14" stroke="${accentHex}" stroke-width="1.4" stroke-dasharray="3 2.5"/>`
+            : ""
+        }
+        <!-- Warm cream paper halo so the fine ink pin reads cleanly over dense streets -->
+        <path d="M18 4.4 C11.1 4.6 6.0 9.9 6.3 16.5 C6.6 22.8 13.0 28.9 17.6 37.6 C17.9 38.2 18.4 38.2 18.7 37.6 C23.2 29.0 29.6 22.6 29.3 16.2 C29.0 9.7 24.0 4.2 18 4.4 Z" fill="#FFFDF9" stroke="#FFFDF9" stroke-width="4.2" stroke-linejoin="round"/>
+        <!-- Subtle offset watercolor wash for handmade journaling character -->
+        <path d="M18.9 5.3 C12.4 5.5 7.4 10.5 7.7 16.8 C8.0 22.7 14.0 28.4 18.3 36.6 C18.6 37.1 19.1 37.1 19.4 36.6 C23.6 28.5 29.7 22.5 29.4 16.5 C29.1 10.3 24.4 5.1 18.9 5.3 Z" fill="${accentHex}" fill-opacity="${isSelected ? "0.95" : "0.86"}"/>
+        <!-- Minimalist fine-liner hand-drawn ink outline -->
+        <path d="M18 4.4 C11.1 4.6 6.0 9.9 6.3 16.5 C6.6 22.8 13.0 28.9 17.6 37.6 C17.9 38.2 18.4 38.2 18.7 37.6 C23.2 29.0 29.6 22.6 29.3 16.2 C29.0 9.7 24.0 4.2 18 4.4 Z" fill="none" stroke="#26163E" stroke-width="${isSelected ? "2.1" : "1.85"}" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Cradled cream pearl dot -->
+        <circle cx="17.9" cy="16.1" r="4.9" fill="#FFFDF9" stroke="#26163E" stroke-width="1.65"/>
+        <!-- Tiny watercolor glint -->
+        <circle cx="16.3" cy="14.5" r="1.2" fill="${accentHex}" fill-opacity="0.5"/>
       </svg>
     </div>
   `;
@@ -126,9 +125,9 @@ function createPearlIcon(
   return L.divIcon({
     html,
     className: "perla-marker-wrap",
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-    popupAnchor: [0, -(size / 2 + 4)],
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height - 3],
+    popupAnchor: [0, -(height - 2)],
   });
 }
 
@@ -240,41 +239,33 @@ function createHotelIcon(isSelected: boolean): L.DivIcon {
 }
 
 function createHiddenPearlIcon(isSelected: boolean): L.DivIcon {
-  const size = isSelected ? 40 : 34;
+  const width = isSelected ? 36 : 30;
+  const height = isSelected ? 44 : 38;
   const html = `
-    <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
-      <div class="perla-sparkle-ring" style="
-        position:absolute;
-        inset:-4px;
-        border-radius:9999px;
-        background:linear-gradient(135deg,#F9E6F0,#EDE5FA,#E1F0FB);
-        border:1.5px solid rgba(132,102,214,0.45);
-      "></div>
-      <div style="
-        position:relative;
-        width:${size - 4}px;
-        height:${size - 4}px;
-        border-radius:9999px;
-        background:linear-gradient(135deg,#FCEAF3 0%,#EAE0FA 50%,#DCEEFB 100%);
-        border:2px solid #FFFFFF;
-        box-shadow:0 6px 16px -4px rgba(126,95,209,0.35);
-        display:flex;
-        align-items:center;
-        justify-content:center;
-      ">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="#694AB8" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" />
-        </svg>
-      </div>
+    <div style="
+      position:relative;
+      width:${width}px;
+      height:${height}px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      transform:${isSelected ? "translateY(-3px)" : "none"};
+    ">
+      <svg width="${width}" height="${height}" viewBox="0 0 36 44" fill="none" xmlns="http://www.w3.org/2000/svg" style="overflow:visible;">
+        <ellipse cx="18" cy="40.4" rx="5.2" ry="2" fill="#26163E" fill-opacity="0.16"/>
+        <path d="M18 4.6 C11.2 4.8 6.2 10.0 6.5 16.5 C6.8 22.7 13.1 28.8 17.6 37.4 C17.9 38.0 18.4 38.0 18.7 37.4 C23.1 28.9 29.4 22.5 29.1 16.2 C28.8 9.8 23.9 4.4 18 4.6 Z" fill="#FFFDF9" stroke="#FFFDF9" stroke-width="3.6" stroke-linejoin="round"/>
+        <path d="M18 4.6 C11.2 4.8 6.2 10.0 6.5 16.5 C6.8 22.7 13.1 28.8 17.6 37.4 C17.9 38.0 18.4 38.0 18.7 37.4 C23.1 28.9 29.4 22.5 29.1 16.2 C28.8 9.8 23.9 4.4 18 4.6 Z" fill="#F8EEFF" fill-opacity="0.95" stroke="#694AB8" stroke-width="1.7" stroke-dasharray="3.2 2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M18 10.8L19.4 14.8L23.4 16.2L19.4 17.6L18 21.6L16.6 17.6L12.6 16.2L16.6 14.8L18 10.8Z" fill="#694AB8"/>
+      </svg>
     </div>
   `;
 
   return L.divIcon({
     html,
     className: "perla-marker-wrap",
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-    popupAnchor: [0, -(size / 2 + 4)],
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height - 3],
+    popupAnchor: [0, -(height - 2)],
   });
 }
 
