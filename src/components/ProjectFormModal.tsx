@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   BedDouble,
   Calendar,
@@ -49,14 +49,43 @@ interface ProjectFormModalProps {
   open: boolean;
   mode: "create" | "edit";
   initialProject?: TravelProject | null;
+  tourStep?: number;
+  onTourNext?: () => void;
+  onTourPrev?: () => void;
+  onTourEnd?: () => void;
   onClose: () => void;
   onSubmit: (values: CreateProjectInput) => void;
 }
+
+const MODAL_TOUR_TIPS: Record<
+  number,
+  { title: string; body: string; ctaLabel: string }
+> = {
+  2: {
+    title: "Name your trip & pick dates",
+    body: "Give your trip folder a title and destination — perla auto-picks a matching city stamp. Click the date bar to choose exact calendar dates or type flexible days.",
+    ctaLabel: "Next: Hotel Base",
+  },
+  3: {
+    title: "Pin your hotel / home base",
+    body: "Start typing your hotel name to pick from live search results (or paste a Google Maps link). perla uses this pin to rank nearby spots and morning walk times.",
+    ctaLabel: "Next: Vibe & Launch",
+  },
+  4: {
+    title: "Add neighborhoods, vibe & launch",
+    body: "Jot down neighborhoods and your trip mood, pick a pastel folder tint, then click Create Folder & Open Map to start dropping links and weaving your days!",
+    ctaLabel: "Got it — start typing!",
+  },
+};
 
 export function ProjectFormModal({
   open,
   mode,
   initialProject,
+  tourStep = 0,
+  onTourNext,
+  onTourPrev,
+  onTourEnd,
   onClose,
   onSubmit,
 }: ProjectFormModalProps) {
@@ -77,6 +106,23 @@ export function ProjectFormModal({
     []
   );
   const [hotelError, setHotelError] = useState<string | null>(null);
+  const basicsSectionRef = useRef<HTMLDivElement>(null);
+  const hotelSectionRef = useRef<HTMLDivElement>(null);
+  const vibeSectionRef = useRef<HTMLDivElement>(null);
+
+  // Smoothly scroll the spotlighted modal section into view during the walkthrough
+  useEffect(() => {
+    if (!open || !tourStep) return;
+    const target =
+      tourStep === 2
+        ? basicsSectionRef.current
+        : tourStep === 3
+          ? hotelSectionRef.current
+          : tourStep === 4
+            ? vibeSectionRef.current
+            : null;
+    target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [open, tourStep]);
   const [instructions, setInstructions] = useState("");
   const [accent, setAccent] = useState<ProjectAccent>("violet");
   const [stampId, setStampId] = useState<CityStampId>("oyster");
@@ -345,7 +391,84 @@ export function ProjectFormModal({
           </button>
         </div>
 
+        {/* Sticky Interactive Walkthrough Tooltip Card (Steps 2–4) */}
+        {tourStep >= 2 && tourStep <= 4 && MODAL_TOUR_TIPS[tourStep] && (
+          <div className="sticky top-0 z-20 border-b border-lavender/25 bg-plum px-5 py-3.5 text-white shadow-soft">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 font-mono text-[10px] font-medium text-lilac-200">
+                    Step {tourStep} of 4
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4].map((n) => (
+                      <span
+                        key={n}
+                        className={`h-1.5 rounded-full transition-all ${
+                          n === tourStep
+                            ? "w-4 bg-white"
+                            : n < tourStep
+                              ? "w-1.5 bg-lilac-300"
+                              : "w-1.5 bg-white/25"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <p className="font-display text-xl font-normal leading-snug text-white">
+                  {MODAL_TOUR_TIPS[tourStep].title}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-lilac-100/90">
+                  {MODAL_TOUR_TIPS[tourStep].body}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onTourEnd}
+                aria-label="Close tour"
+                className="shrink-0 rounded-full p-1 text-lilac-200 transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={onTourPrev}
+                className="rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold text-lilac-100 transition hover:bg-white/10"
+              >
+                ← Back
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onTourEnd}
+                  className="text-[11px] font-medium text-lilac-200 hover:text-white"
+                >
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  onClick={tourStep === 4 ? onTourEnd : onTourNext}
+                  className="rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold text-plum shadow-soft-sm transition hover:bg-lilac-100"
+                >
+                  {MODAL_TOUR_TIPS[tourStep].ctaLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          {/* Name + Destination + Dates (Step 2 Spotlight) */}
+          <div
+            ref={basicsSectionRef}
+            className={`space-y-4 rounded-2xl transition-all ${
+              tourStep === 2
+                ? "bg-lilac-50/70 p-3 ring-2 ring-lavender ring-offset-2"
+                : ""
+            }`}
+          >
           {/* Name + Destination */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -443,8 +566,15 @@ export function ProjectFormModal({
             )}
           </div>
 
-          {/* Hotel / Home Base (Optional) */}
-          <div className="rounded-2xl border border-lilac-200 bg-butter-soft/35 p-3.5">
+          </div>
+
+          {/* Hotel / Home Base (Optional) (Step 3 Spotlight) */}
+          <div
+            ref={hotelSectionRef}
+            className={`rounded-2xl border border-lilac-200 bg-butter-soft/35 p-3.5 transition-all ${
+              tourStep === 3 ? "ring-2 ring-lavender ring-offset-2" : ""
+            }`}
+          >
             <div className="mb-1.5 flex items-center justify-between">
               <label
                 htmlFor="proj-hotel"
@@ -556,6 +686,15 @@ export function ProjectFormModal({
             )}
           </div>
 
+          {/* Places to go + Vibe + Launch (Step 4 Spotlight) */}
+          <div
+            ref={vibeSectionRef}
+            className={`space-y-4 rounded-2xl transition-all ${
+              tourStep === 4
+                ? "bg-lilac-50/70 p-3 ring-2 ring-lavender ring-offset-2"
+                : ""
+            }`}
+          >
           {/* Places to go */}
           <div>
             <label
@@ -677,6 +816,7 @@ export function ProjectFormModal({
                 ? "Create Folder & Open Map"
                 : "Save Changes"}
             </button>
+          </div>
           </div>
         </form>
       </div>

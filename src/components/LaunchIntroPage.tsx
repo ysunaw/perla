@@ -1,0 +1,147 @@
+"use client";
+
+import React from "react";
+import {
+  ArrowRight,
+  BedDouble,
+  Compass,
+  FolderHeart,
+  MapPin,
+  Route,
+  Sparkles,
+} from "lucide-react";
+import { PerlaLogo } from "./PerlaLogo";
+
+interface LaunchIntroPageProps {
+  projectCount: number;
+  onStartTour: () => void;
+  onEnterJournal: () => void;
+}
+
+export function LaunchIntroPage({
+  projectCount,
+  onStartTour,
+  onEnterJournal,
+}: LaunchIntroPageProps) {
+  return (
+    <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden bg-paper perla-dotgrid bg-soft-mesh text-plum">
+      {/* Minimalist Masthead */}
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5 sm:px-10">
+        <div className="flex items-center gap-2.5">
+          <PerlaLogo size={38} />
+          <span className="font-logo text-[30px] font-normal lowercase leading-none tracking-[-0.02em] text-plum">
+            perla
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onEnterJournal}
+          className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white/90 px-4 py-2 text-xs font-semibold text-plum shadow-soft-sm backdrop-blur-sm transition hover:border-lavender hover:bg-lilac-50"
+        >
+          <FolderHeart className="h-3.5 w-3.5 text-lavender" />
+          <span>Open Journal ({projectCount})</span>
+        </button>
+      </header>
+
+      {/* Editorial Centerpiece */}
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 py-8 text-center sm:px-10 sm:py-12">
+        <div className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-paper-cream/90 px-3.5 py-1.5 text-xs font-semibold text-plum-700 shadow-soft-sm backdrop-blur-sm">
+          <Sparkles className="h-3.5 w-3.5 text-lavender" />
+          <span>The last travel planning app you&apos;ll ever need</span>
+        </div>
+
+        <h1 className="max-w-3xl font-display text-5xl font-normal leading-[1.04] tracking-tight text-plum sm:text-7xl">
+          Meet <span className="lowercase">perla</span>,{" "}
+          <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl italic text-transparent">
+            your travel agent.
+          </span>
+        </h1>
+
+        <p className="mt-5 max-w-xl text-sm leading-relaxed text-plum-700/90 sm:text-base">
+          Plan trips the way you actually collect ideas. Drop in links from
+          Instagram, TikTok, or Google Maps, pin your hotel, and let{" "}
+          <span className="font-semibold lowercase text-plum">perla</span> turn
+          scattered inspiration into smart day-by-day maps.
+        </p>
+
+        {/* Primary & Secondary Launch Actions */}
+        <div className="mt-8 flex w-full max-w-md flex-col items-center justify-center gap-3 sm:max-w-none sm:flex-row">
+          <button
+            type="button"
+            onClick={onStartTour}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-iris-grad px-6 py-3.5 text-sm font-semibold text-white shadow-soft-hover transition hover:-translate-y-0.5 hover:brightness-105 sm:w-auto"
+          >
+            <Compass className="h-4 w-4" />
+            <span>Walk me through creating a trip</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onEnterJournal}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-lilac-300 bg-white/95 px-6 py-3.5 text-sm font-semibold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 sm:w-auto"
+          >
+            <span>Go straight to my journal</span>
+          </button>
+        </div>
+
+        {/* 3 Minimalist Feature Preview Cards */}
+        <div className="mt-12 grid w-full max-w-4xl grid-cols-1 gap-4 text-left sm:grid-cols-3">
+          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 shadow-soft backdrop-blur-sm">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-lilac-100 text-lavender">
+              <MapPin className="h-4 w-4" />
+            </span>
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-plum-400">
+              01 · Smart Paste
+            </p>
+            <h2 className="mt-0.5 font-display text-2xl font-normal text-plum">
+              Save spots effortlessly
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
+              Paste a Google Maps link, reel caption, or quick note and watch it
+              turn into a categorized Pearl pin on your map.
+            </p>
+          </div>
+
+          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 shadow-soft backdrop-blur-sm">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-butter-soft text-butter-ink">
+              <BedDouble className="h-4 w-4" />
+            </span>
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-plum-400">
+              02 · Hotel Anchoring
+            </p>
+            <h2 className="mt-0.5 font-display text-2xl font-normal text-plum">
+              Prioritize what&apos;s nearby
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
+              Pin where you&apos;re staying to see live walking distances,
+              convenient morning starts, and hidden gems Along Your Way.
+            </p>
+          </div>
+
+          <div className="relative rounded-3xl border border-lilac-200 bg-paper-cream/95 p-5 shadow-soft backdrop-blur-sm">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-rose-soft text-rose-ink">
+              <Route className="h-4 w-4" />
+            </span>
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-wider text-plum-400">
+              03 · Flexible Routes
+            </p>
+            <h2 className="mt-0.5 font-display text-2xl font-normal text-plum">
+              Drag, edit &amp; export
+            </h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
+              Weave relaxed or packed full-day plans, drag stops across days,
+              and export straight to Google Maps, Notion, or PDF.
+            </p>
+          </div>
+        </div>
+      </main>
+
+      {/* Subtle Footer */}
+      <footer className="mx-auto flex w-full max-w-6xl items-center justify-center px-6 py-5 text-[11px] text-plum-400">
+        <span>perla · the world is your oyster</span>
+      </footer>
+    </div>
+  );
+}
