@@ -1,35 +1,38 @@
 import { NextResponse } from "next/server";
-import { Type, Schema } from "@google/genai";
 import {
   RecommendRequestSchema,
   RecommendResponseSchema,
 } from "@/lib/schemas";
-import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
+import {
+  generateStructuredJson,
+  isGeminiConfigured,
+  JsonSchemaObject,
+} from "@/lib/gemini";
 import { fallbackRecommend } from "@/lib/fallbacks";
 
-const recommendResponseSchema: Schema = {
-  type: Type.OBJECT,
+const recommendResponseSchema: JsonSchemaObject = {
+  type: "object",
   properties: {
     vibeProfile: {
-      type: Type.OBJECT,
+      type: "object",
       properties: {
         headline: {
-          type: Type.STRING,
+          type: "string",
           description:
             "Punchy 5-10 word editorial traveler archetype, e.g. 'Quiet craft coffee & late-night izakaya hunter'",
         },
         description: {
-          type: Type.STRING,
+          type: "string",
           description:
             "2 concise sentences summarizing their aesthetic and travel rhythm",
         },
         topTasteTags: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
+          type: "array",
+          items: { type: "string" },
           description: "3 to 5 distinct taste tags",
         },
         signatureNeighborhood: {
-          type: Type.STRING,
+          type: "string",
           description: "The neighborhood energy that best captures their list",
         },
       },
@@ -41,30 +44,30 @@ const recommendResponseSchema: Schema = {
       ],
     },
     hiddenPearls: {
-      type: Type.ARRAY,
+      type: "array",
       description:
-        "Organic list of worthwhile Hidden Pearls situated naturally along the walking or transit corridors between the traveler's saved Pearls — include as many as genuinely fit along the way without padding.",
+        "Organic list of worthwhile spots situated naturally along the walking or transit corridors between the traveler's saved Pearls and near their hotel — include as many as genuinely fit without padding.",
       items: {
-        type: Type.OBJECT,
+        type: "object",
         properties: {
-          name: { type: Type.STRING },
-          lat: { type: Type.NUMBER },
-          lng: { type: Type.NUMBER },
-          category: { type: Type.STRING },
-          neighborhood: { type: Type.STRING },
-          estimatedDurationMins: { type: Type.INTEGER },
+          name: { type: "string" },
+          lat: { type: "number" },
+          lng: { type: "number" },
+          category: { type: "string" },
+          neighborhood: { type: "string" },
+          estimatedDurationMins: { type: "integer" },
           vibeTags: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
+            type: "array",
+            items: { type: "string" },
           },
-          summary: { type: Type.STRING },
+          summary: { type: "string" },
           whyYouWillLoveIt: {
-            type: Type.STRING,
+            type: "string",
             description:
               "1 sentence tying this spot directly to their saved Pearls",
           },
           alongTheWayNote: {
-            type: Type.STRING,
+            type: "string",
             description:
               "Brief geographic cue showing how it sits right along their walking or transit path (e.g. '3-min detour walking from Omotesando to Aoyama')",
           },
@@ -134,15 +137,16 @@ export async function POST(request: Request) {
     );
 
     const briefBlock = projectBrief
-      ? `\nProject Brief: "${projectBrief.name || ""}" in ${projectBrief.destination || ""} (Areas: ${projectBrief.placesToGo || "any"}). Hotel Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}. Traveler instructions: ${projectBrief.instructions || "None"}.\n`
+      ? `\nProject Brief: "${projectBrief.name || ""}" in ${projectBrief.destination || ""} (Areas: ${projectBrief.placesToGo || "any"}). Hotel Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}. Traveler notes: ${projectBrief.instructions || "None"}.\n`
       : "";
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are PERLA's taste-learning city-walking companion. Analyze a traveler's saved Pearls, hotel base, and project brief to distill a crisp Travel Vibe Profile and list real, non-obvious 'Hidden Pearls' that sit naturally ALONG THE WAY while walking or commuting between their saved spots — AND when a hotel base is provided, automatically include and prioritize convenient nearby gems close to their hotel (morning coffee, neighborhood dinners, easy evening walks). Do NOT pad to an arbitrary fixed count; return accurate WGS84 coordinates and a short `alongTheWayNote` noting walking/transit proximity to their hotel or saved Pearls.",
-      prompt: `Trace the walking & transit paths across these saved Pearls and list worthwhile Hidden Pearls along the way (not already saved):${briefBlock}\n${savedSummary}`,
+        "You are perla's taste-learning city-walking companion. Analyze a traveler's saved Pearls, hotel base, and trip notes to distill a crisp Travel Vibe Profile and list real, non-obvious spots that sit naturally ALONG THE WAY while walking or commuting between their saved spots — AND when a hotel base is provided, automatically include and prioritize convenient nearby gems close to their hotel (morning coffee, neighborhood dinners, easy evening walks). Return accurate WGS84 coordinates and a short `alongTheWayNote` noting walking/transit proximity to their hotel or saved Pearls.",
+      prompt: `Trace the walking & transit paths across these saved Pearls and list worthwhile spots along the way (not already saved):${briefBlock}\n${savedSummary}`,
       responseSchema: recommendResponseSchema,
-      temperature: 0.6,
+      tools: [{ type: "google_search" }],
+      temperature: 0.55,
     });
 
     const validated = RecommendResponseSchema.safeParse(raw);

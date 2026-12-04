@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
-import { Type, Schema } from "@google/genai";
 import { AgentRequestSchema, AgentResponseSchema } from "@/lib/schemas";
-import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
+import {
+  GeminiToolConfig,
+  generateStructuredJson,
+  isGeminiConfigured,
+  JsonSchemaObject,
+} from "@/lib/gemini";
 import { fallbackTravelAgent } from "@/lib/fallbacks";
 import { formatDateRange } from "@/types/perla";
 import {
@@ -10,34 +14,34 @@ import {
   resolvePastedUrl,
 } from "@/lib/urlResolver";
 
-const agentResponseSchema: Schema = {
-  type: Type.OBJECT,
+const agentResponseSchema: JsonSchemaObject = {
+  type: "object",
   properties: {
     reply: {
-      type: Type.STRING,
+      type: "string",
       description:
-        "Warm, concise, practical response as PERLA's hovering travel agent.",
+        "Warm, concise, practical response as Perla Assistant.",
     },
     intent: {
-      type: Type.STRING,
+      type: "string",
       description:
         "One of: add_spots (user pasted a link/caption or explicitly asked to add a place), set_hotel (user told us where they are staying), recommend (suggesting places to consider), answer (general advice/transit/tips).",
     },
     suggestedPearls: {
-      type: Type.ARRAY,
+      type: "array",
       description:
         "Any spots extracted from a pasted link/caption OR recommended places the user can add to their map with one click.",
       items: {
-        type: Type.OBJECT,
+        type: "object",
         properties: {
-          name: { type: Type.STRING },
-          lat: { type: Type.NUMBER },
-          lng: { type: Type.NUMBER },
-          category: { type: Type.STRING },
-          neighborhood: { type: Type.STRING },
-          estimatedDurationMins: { type: Type.INTEGER },
-          vibeTags: { type: Type.ARRAY, items: { type: Type.STRING } },
-          summary: { type: Type.STRING },
+          name: { type: "string" },
+          lat: { type: "number" },
+          lng: { type: "number" },
+          category: { type: "string" },
+          neighborhood: { type: "string" },
+          estimatedDurationMins: { type: "integer" },
+          vibeTags: { type: "array", items: { type: "string" } },
+          summary: { type: "string" },
         },
         required: [
           "name",
@@ -52,17 +56,16 @@ const agentResponseSchema: Schema = {
       },
     },
     detectedHotel: {
-      type: Type.OBJECT,
-      nullable: true,
+      type: ["object", "null"],
       description:
-        "Set ONLY when the user provides or updates their hotel/accommodation.",
+        "Set ONLY when the user provides or updates their hotel/accommodation; otherwise null.",
       properties: {
-        name: { type: Type.STRING },
-        address: { type: Type.STRING },
-        neighborhood: { type: Type.STRING },
-        lat: { type: Type.NUMBER },
-        lng: { type: Type.NUMBER },
-        notes: { type: Type.STRING },
+        name: { type: "string" },
+        address: { type: "string" },
+        neighborhood: { type: "string" },
+        lat: { type: "number" },
+        lng: { type: "number" },
+        notes: { type: "string" },
       },
       required: ["name", "lat", "lng"],
     },
@@ -99,7 +102,6 @@ export async function POST(request: Request) {
         projectBrief
       );
 
-      // Enhance demo hotel with real URL or Nominatim geocoded coordinates from the raw user query
       if (demo.detectedHotel) {
         const rawHotelQuery = message
           .replace(/^(my hotel is|i'?m staying at|staying at|set hotel to|hotel:)\s*/i, "")
@@ -142,7 +144,6 @@ export async function POST(request: Request) {
         } as your home base and updated distances across your trip.`;
       }
 
-      // Enhance demo added spot with real URL or Nominatim coordinates
       if (demo.intent === "add_spots" && demo.suggestedPearls.length > 0) {
         const first = demo.suggestedPearls[0];
         if (urlHint?.lat !== undefined && urlHint?.lng !== undefined) {
@@ -186,22 +187,26 @@ export async function POST(request: Request) {
 
     const recentChat = history
       .slice(-6)
-      .map((h) => `${h.role === "user" ? "Traveler" : "PERLA"}: ${h.content}`)
+      .map((h) => `${h.role === "user" ? "Traveler" : "Perla Assistant"}: ${h.content}`)
       .join("\n");
 
     const resolvedContext = urlHint
       ? `\nResolved Link Metadata: ${JSON.stringify(urlHint)}`
       : "";
 
+    const tools: GeminiToolConfig[] = pastedUrl
+      ? [{ type: "google_search" }, { type: "url_context" }]
+      : [{ type: "google_search" }];
+
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are Perla Assistant, a calm, sharp, classic travel concierge hovering beside the traveler's interactive map. You can: (1) smart-parse pasted Google Maps URLs, IG/TikTok captions, or spot notes into structured Pearls (set intent='add_spots' and populate suggestedPearls with accurate WGS84 coordinates — prefer Resolved Link Metadata coordinates when provided); (2) detect when the user shares their hotel/accommodation (set intent='set_hotel' and populate detectedHotel with real coordinates); (3) recommend convenient spots near their hotel or along their saved neighborhoods (set intent='recommend' and populate suggestedPearls); or (4) answer trip, transit, food, or rainy-day questions concisely (intent='answer'). Always prioritize convenience to their hotel when a hotel is set.",
+        "You are Perla Assistant, a calm, sharp, classic travel concierge beside the traveler's interactive map. Use Google Search and URL Context to verify real places, coordinates, hotels, and transit info. You can: (1) smart-parse pasted Google Maps URLs, IG/TikTok captions, or spot notes into structured Pearls (set intent='add_spots' and populate suggestedPearls with accurate WGS84 coordinates — prefer Resolved Link Metadata coordinates when provided); (2) detect when the user shares their hotel/accommodation (set intent='set_hotel' and populate detectedHotel with real coordinates); (3) recommend convenient spots near their hotel or along their saved neighborhoods (set intent='recommend' and populate suggestedPearls); or (4) answer trip, transit, food, or rainy-day questions concisely (intent='answer'). Always prioritize convenience to their hotel when a hotel is set.",
       prompt: `Trip Context:
 - Project: ${projectBrief?.name || "Travel Plan"}
 - Destination: ${projectBrief?.destination || "Unknown"}
 - Dates: ${dateLabel}
 - Hotel Base: ${hotelLine}
-- High-Level Brief: ${projectBrief?.instructions || "None"}
+- Trip Notes: ${projectBrief?.instructions || "None"}
 - Saved Pearls (${pearls.length}): ${pearls.map((p) => `${p.name} (${p.neighborhood}, ${p.category})`).join("; ") || "None yet"}${resolvedContext}
 
 ${recentChat ? `Recent conversation:\n${recentChat}\n\n` : ""}New traveler message:
@@ -209,6 +214,7 @@ ${recentChat ? `Recent conversation:\n${recentChat}\n\n` : ""}New traveler messa
 ${message}
 """`,
       responseSchema: agentResponseSchema,
+      tools,
       temperature: 0.45,
     });
 
@@ -228,7 +234,7 @@ ${message}
     const msg =
       err instanceof Error
         ? err.message
-        : "Perla Agent hit a snag right now.";
+        : "Perla Assistant hit a snag right now.";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

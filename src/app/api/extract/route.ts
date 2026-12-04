@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import { Type, Schema } from "@google/genai";
 import {
   ExtractRequestSchema,
   ExtractedPearlSchema,
 } from "@/lib/schemas";
-import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
+import {
+  generateStructuredJson,
+  isGeminiConfigured,
+  JsonSchemaObject,
+} from "@/lib/gemini";
 import { fallbackExtractPearl } from "@/lib/fallbacks";
 import {
   extractUrlFromText,
@@ -12,32 +15,32 @@ import {
   resolvePastedUrl,
 } from "@/lib/urlResolver";
 
-const extractResponseSchema: Schema = {
-  type: Type.OBJECT,
+const extractResponseSchema: JsonSchemaObject = {
+  type: "object",
   properties: {
-    name: { type: Type.STRING, description: "Canonical place name" },
-    lat: { type: Type.NUMBER, description: "Latitude in decimal degrees" },
-    lng: { type: Type.NUMBER, description: "Longitude in decimal degrees" },
+    name: { type: "string", description: "Canonical place name" },
+    lat: { type: "number", description: "Latitude in decimal degrees" },
+    lng: { type: "number", description: "Longitude in decimal degrees" },
     category: {
-      type: Type.STRING,
+      type: "string",
       description:
         "One of: Coffee & Tea, Dining, Culture & Art, Hidden Gem, Architecture, Nightlife, Nature & Parks, Shopping & Craft",
     },
     neighborhood: {
-      type: Type.STRING,
+      type: "string",
       description: "Neighborhood or district name",
     },
     estimatedDurationMins: {
-      type: Type.INTEGER,
+      type: "integer",
       description: "Typical visit duration in minutes (15-360)",
     },
     vibeTags: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
+      type: "array",
+      items: { type: "string" },
       description: "2 to 4 concise, evocative vibe tags",
     },
     summary: {
-      type: Type.STRING,
+      type: "string",
       description: "1-2 editorial sentences describing why the place is special",
     },
   },
@@ -87,7 +90,6 @@ export async function POST(request: Request) {
       let name = urlHint?.name || demoPearl.name;
       let neighborhood = urlHint?.neighborhood || demoPearl.neighborhood;
 
-      // If no exact coords came from the URL, try live Nominatim geocoding
       if (urlHint?.lat === undefined) {
         const geo = await geocodePlaceName(name, cityHint);
         if (geo?.lat !== undefined && geo?.lng !== undefined) {
@@ -111,7 +113,7 @@ export async function POST(request: Request) {
     }
 
     const briefContext = projectBrief
-      ? `\nTrip Project Context: "${projectBrief.name || ""}" in ${projectBrief.destination || cityHint || "unknown"}${projectBrief.placesToGo ? ` (areas: ${projectBrief.placesToGo})` : ""}${projectBrief.instructions ? `\nTraveler Brief: ${projectBrief.instructions}` : ""}`
+      ? `\nTrip Context: "${projectBrief.name || ""}" in ${projectBrief.destination || cityHint || "unknown"}${projectBrief.placesToGo ? ` (areas: ${projectBrief.placesToGo})` : ""}${projectBrief.instructions ? `\nTraveler Notes: ${projectBrief.instructions}` : ""}`
       : "";
 
     const resolvedContext = urlHint
@@ -120,9 +122,12 @@ export async function POST(request: Request) {
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are PERLA, a sharp cultural travel curator who transforms Google Maps URLs, Instagram/TikTok captions, blog snippets, or raw notes into a single structured travel place ('Pearl'). Always return accurate real-world WGS84 coordinates (lat, lng) — prefer Resolved Link Metadata coordinates when provided.",
+        "You are perla, a sharp cultural travel curator who transforms Google Maps URLs, Instagram/TikTok captions, blog snippets, or raw notes into a single structured travel place ('Pearl'). Always return accurate real-world WGS84 coordinates (lat, lng) — prefer Resolved Link Metadata coordinates when provided, or use Google Search / URL Context to verify the real location.",
       prompt: `Extract a structured Pearl from this traveler input${cityHint ? ` (destination context: ${cityHint})` : ""}:${briefContext}${resolvedContext}\n\n"""\n${text}\n"""`,
       responseSchema: extractResponseSchema,
+      tools: pastedUrl
+        ? [{ type: "google_search" }, { type: "url_context" }]
+        : [{ type: "google_search" }],
       temperature: 0.25,
     });
 
@@ -145,7 +150,7 @@ export async function POST(request: Request) {
     const message =
       err instanceof Error
         ? err.message
-        : "Unable to shuck this spot right now.";
+        : "Unable to save this spot right now.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

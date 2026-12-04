@@ -29,6 +29,7 @@ import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
 import { LaunchIntroPage } from "./LaunchIntroPage";
 import { AuthModal } from "./AuthModal";
+import { GeminiConnectModal } from "./GeminiConnectModal";
 import { useAuth } from "@/hooks/useAuth";
 import {
   CreateProjectInput,
@@ -58,6 +59,23 @@ export function TravelFolderHub() {
   const [modalOpen, setModalOpen] = useState(false);
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [geminiModalOpen, setGeminiModalOpen] = useState(false);
+  const [geminiConnected, setGeminiConnected] = useState(false);
+
+  useEffect(() => {
+    const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(
+      /\/$/,
+      ""
+    );
+    fetch(`${apiBase}/api/gemini/connect`)
+      .then(async (res) => {
+        const ct = res.headers.get("content-type") || "";
+        if (!res.ok || !ct.includes("application/json")) return;
+        const data = (await res.json()) as { configured?: boolean };
+        setGeminiConnected(Boolean(data.configured));
+      })
+      .catch(() => {});
+  }, []);
   const [exportProject, setExportProject] = useState<TravelProject | null>(
     null
   );
@@ -195,6 +213,26 @@ export function TravelFolderHub() {
                 {totalPearls} pearls
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setGeminiModalOpen(true)}
+              title={
+                geminiConnected
+                  ? "Connected to Google Gemini (gemini-4-hydrogen)"
+                  : "Connect your Google Gemini API key"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-soft-sm transition ${
+                geminiConnected
+                  ? "border-lavender/35 bg-pearl-mist text-plum hover:brightness-95"
+                  : "border-lilac-200 bg-white text-plum-700 hover:border-lavender hover:bg-lilac-50"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-lavender" />
+              <span className="hidden sm:inline">
+                {geminiConnected ? "Gemini Live" : "Connect Gemini"}
+              </span>
+            </button>
 
             <button
               type="button"
@@ -626,6 +664,12 @@ export function TravelFolderHub() {
         open={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         folderCount={projects.length}
+      />
+
+      <GeminiConnectModal
+        open={geminiModalOpen}
+        onClose={() => setGeminiModalOpen(false)}
+        onStatusChange={setGeminiConnected}
       />
     </div>
   );

@@ -1,48 +1,51 @@
 import { NextResponse } from "next/server";
-import { Type, Schema } from "@google/genai";
 import {
   TimelyEventsRequestSchema,
   TimelyEventsResponseSchema,
 } from "@/lib/schemas";
-import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
+import {
+  generateStructuredJson,
+  isGeminiConfigured,
+  JsonSchemaObject,
+} from "@/lib/gemini";
 import { fallbackResearchTimelyEvents } from "@/lib/fallbacks";
 import { formatDateRange } from "@/types/perla";
 
-const timelyEventsResponseSchema: Schema = {
-  type: Type.OBJECT,
+const timelyEventsResponseSchema: JsonSchemaObject = {
+  type: "object",
   properties: {
     dateSummary: {
-      type: Type.STRING,
+      type: "string",
       description:
         "Short human summary of the date window researched, e.g. 'May 14 – May 18, 2026 in Tokyo'",
     },
     events: {
-      type: Type.ARRAY,
+      type: "array",
       items: {
-        type: Type.OBJECT,
+        type: "object",
         properties: {
-          title: { type: Type.STRING },
-          venue: { type: Type.STRING },
-          neighborhood: { type: Type.STRING },
+          title: { type: "string" },
+          venue: { type: "string" },
+          neighborhood: { type: "string" },
           category: {
-            type: Type.STRING,
+            type: "string",
             description:
               "One of: Special Exhibition, Festival, Pop-Up & Market, Architecture & Design, Live & Night",
           },
           dateWindow: {
-            type: Type.STRING,
+            type: "string",
             description: "When the exhibition or event runs",
           },
-          lat: { type: Type.NUMBER },
-          lng: { type: Type.NUMBER },
-          summary: { type: Type.STRING },
+          lat: { type: "number" },
+          lng: { type: "number" },
+          summary: { type: "string" },
           whyTimely: {
-            type: Type.STRING,
+            type: "string",
             description:
               "Why this event is specifically worth catching during the traveler's dates",
           },
           sourceUrl: {
-            type: Type.STRING,
+            type: "string",
             description: "Optional official museum or event website URL",
           },
         },
@@ -110,17 +113,18 @@ export async function POST(request: Request) {
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are PERLA's timely cultural scout. Research special museum exhibitions, seasonal festivals, design pop-ups, flea markets, and cultural happenings occurring in the traveler's destination during their specific dates (or seasonal window if dates are flexible). Prioritize events near their saved neighborhoods and aligned with their travel brief. Return accurate WGS84 coordinates for each venue.",
+        "You are perla's timely cultural scout. Use Google Search to research real special museum exhibitions, seasonal festivals, design pop-ups, flea markets, and cultural happenings occurring in the traveler's destination during their specific dates (or seasonal window if dates are flexible). Prioritize events near their saved neighborhoods and aligned with their trip notes. Return accurate WGS84 coordinates for each venue.",
       prompt: `Research timely events and special exhibitions for:
 - Destination: ${destination}
 - Dates / Window: ${dateLabel}
 - Target Neighborhoods: ${areas || "Central neighborhoods"}
-- Traveler Brief: ${projectBrief?.instructions || "Art, design, craft coffee, local culture, and hidden gems"}
+- Trip Notes: ${projectBrief?.instructions || "Art, design, craft coffee, local culture, and hidden gems"}
 - Saved Pearls for taste context: ${pearls.map((p) => `${p.name} (${p.neighborhood}, ${p.category})`).join("; ") || "None yet"}
 
 Return the most compelling timely exhibitions, seasonal markets, or cultural events happening during this window.`,
       responseSchema: timelyEventsResponseSchema,
-      temperature: 0.45,
+      tools: [{ type: "google_search" }],
+      temperature: 0.4,
     });
 
     const validated = TimelyEventsResponseSchema.safeParse(raw);

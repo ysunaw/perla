@@ -38,6 +38,7 @@ import { ExportTripModal } from "./ExportTripModal";
 import { HoveringTravelAgent } from "./HoveringTravelAgent";
 import { DateRangePicker } from "./DateRangePicker";
 import { AuthModal } from "./AuthModal";
+import { GeminiConnectModal } from "./GeminiConnectModal";
 import { useAuth } from "@/hooks/useAuth";
 import { buildSinglePinGoogleMapsUrl } from "@/lib/exportTrip";
 import { reanchorItineraryWithHotel } from "@/lib/itineraryEditor";
@@ -115,7 +116,24 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [geminiModalOpen, setGeminiModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Check initial Gemini API connection status
+  useEffect(() => {
+    const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(
+      /\/$/,
+      ""
+    );
+    fetch(`${apiBase}/api/gemini/connect`)
+      .then(async (res) => {
+        const ct = res.headers.get("content-type") || "";
+        if (!res.ok || !ct.includes("application/json")) return;
+        const data = (await res.json()) as { configured?: boolean };
+        setAiMode(data.configured ? "gemini" : "demo");
+      })
+      .catch(() => {});
+  }, []);
 
   // Trigger Leaflet invalidateSize when switching into the mobile Map view
   useEffect(() => {
@@ -515,21 +533,32 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               )}
             </button>
 
-            {aiMode === "demo" && (
-              <span
-                title="Add GEMINI_API_KEY in .env.local for live Gemini AI"
-                className="hidden items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-0.5 font-mono text-[10px] text-plum-600 sm:inline-flex"
-              >
-                <Info className="h-2.5 w-2.5 text-lavender" />
-                demo
-              </span>
-            )}
-            {aiMode === "gemini" && (
-              <span className="hidden items-center gap-1 rounded-full bg-pearl-mist px-2 py-0.5 font-mono text-[10px] text-plum sm:inline-flex">
-                <Sparkles className="h-2.5 w-2.5 text-lavender" />
-                live
-              </span>
-            )}
+            <button
+              type="button"
+              onClick={() => setGeminiModalOpen(true)}
+              title={
+                aiMode === "gemini"
+                  ? "Connected to Google Gemini API (gemini-4-hydrogen) — click to manage"
+                  : "Connect your Google Gemini API key for live AI"
+              }
+              className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] transition sm:inline-flex ${
+                aiMode === "gemini"
+                  ? "border-lavender/30 bg-pearl-mist text-plum hover:brightness-95"
+                  : "border-lilac-200 bg-white text-plum-600 hover:border-lavender hover:text-plum"
+              }`}
+            >
+              {aiMode === "gemini" ? (
+                <>
+                  <Sparkles className="h-2.5 w-2.5 text-lavender" />
+                  <span>live</span>
+                </>
+              ) : (
+                <>
+                  <Info className="h-2.5 w-2.5 text-lavender" />
+                  <span>connect ai</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
@@ -1086,6 +1115,17 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             nonce: Date.now(),
           });
           showToast(`Added “${place.name}” from your saved places`);
+        }}
+      />
+
+      <GeminiConnectModal
+        open={geminiModalOpen}
+        onClose={() => setGeminiModalOpen(false)}
+        onStatusChange={(configured) => {
+          setAiMode(configured ? "gemini" : "demo");
+          if (configured) {
+            showToast("Connected live to Google Gemini (gemini-4-hydrogen)");
+          }
         }}
       />
     </div>

@@ -1,55 +1,58 @@
 import { NextResponse } from "next/server";
-import { Type, Schema } from "@google/genai";
 import {
   ItineraryRequestSchema,
   ItineraryResponseSchema,
 } from "@/lib/schemas";
-import { generateStructuredJson, isGeminiConfigured } from "@/lib/gemini";
+import {
+  generateStructuredJson,
+  isGeminiConfigured,
+  JsonSchemaObject,
+} from "@/lib/gemini";
 import { fallbackBuildItinerary } from "@/lib/fallbacks";
 
-const itineraryResponseSchema: Schema = {
-  type: Type.OBJECT,
+const itineraryResponseSchema: JsonSchemaObject = {
+  type: "object",
   properties: {
     tripTitle: {
-      type: Type.STRING,
+      type: "string",
       description: "Evocative short title for the multi-day itinerary",
     },
     days: {
-      type: Type.ARRAY,
+      type: "array",
       items: {
-        type: Type.OBJECT,
+        type: "object",
         properties: {
-          dayNumber: { type: Type.INTEGER },
-          title: { type: Type.STRING },
-          areaFocus: { type: Type.STRING },
+          dayNumber: { type: "integer" },
+          title: { type: "string" },
+          areaFocus: { type: "string" },
           rationale: {
-            type: Type.STRING,
+            type: "string",
             description:
               "Brief geographic clustering and neighborhood flow explanation",
           },
           stops: {
-            type: Type.ARRAY,
+            type: "array",
             items: {
-              type: Type.OBJECT,
+              type: "object",
               properties: {
-                pearlId: { type: Type.STRING },
-                name: { type: Type.STRING },
-                lat: { type: Type.NUMBER },
-                lng: { type: Type.NUMBER },
-                neighborhood: { type: Type.STRING },
-                category: { type: Type.STRING },
+                pearlId: { type: "string" },
+                name: { type: "string" },
+                lat: { type: "number" },
+                lng: { type: "number" },
+                neighborhood: { type: "string" },
+                category: { type: "string" },
                 timeBlock: {
-                  type: Type.STRING,
+                  type: "string",
                   description: "Suggested time window, e.g. 09:30 – 10:30",
                 },
-                dwellMins: { type: Type.INTEGER },
+                dwellMins: { type: "integer" },
                 transitNote: {
-                  type: Type.STRING,
+                  type: "string",
                   description:
                     "How to get here from the previous stop or how to start the day",
                 },
                 tip: {
-                  type: Type.STRING,
+                  type: "string",
                   description: "Concise editorial insider tip for this stop",
                 },
               },
@@ -131,7 +134,7 @@ export async function POST(request: Request) {
     );
 
     const briefBlock = projectBrief
-      ? `\nProject Brief:\n- Trip Name: ${projectBrief.name || "Untitled"}\n- Destination: ${projectBrief.destination || "N/A"}\n- Dates: ${projectBrief.startDate || "TBD"} to ${projectBrief.endDate || "TBD"}\n- Target Areas: ${projectBrief.placesToGo || "N/A"}\n- Hotel / Home Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, coords: ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}\n- High-Level Instructions: ${projectBrief.instructions || "None"}\n`
+      ? `\nProject Brief:\n- Trip Name: ${projectBrief.name || "Untitled"}\n- Destination: ${projectBrief.destination || "N/A"}\n- Dates: ${projectBrief.startDate || "TBD"} to ${projectBrief.endDate || "TBD"}\n- Target Areas: ${projectBrief.placesToGo || "N/A"}\n- Hotel / Home Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, coords: ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}\n- Trip Notes: ${projectBrief.instructions || "None"}\n`
       : "";
 
     const paceGuidance =
@@ -143,7 +146,7 @@ export async function POST(request: Request) {
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are PERLA's master geographic route planner. Cluster the traveler's saved Pearls into logical, low-transit daily loops based on their real lat/lng coordinates, neighborhoods, their Hotel home base (when provided, prioritize places convenient to the hotel and note walk/transit time from the hotel to each day's first stop), and the traveler's high-level project instructions. Only use pearlIds and coordinates from the provided saved Pearls list.",
+        "You are perla's master geographic route planner. Cluster the traveler's saved Pearls into logical, low-transit daily loops based on their real lat/lng coordinates, neighborhoods, their Hotel home base (when provided, prioritize places convenient to the hotel and note walk/transit time from the hotel to each day's first stop), and the traveler's trip notes. Only use pearlIds and coordinates from the provided saved Pearls list.",
       prompt: `Create a ${durationDays}-day itinerary at a "${pace}" pace${focusTags.length ? ` emphasizing: ${focusTags.join(", ")}` : ""}.
 Pace goal: ${paceGuidance}${briefBlock}
 Saved Pearls to schedule:
@@ -152,7 +155,7 @@ ${pearlListJson}
 Rules:
 - Cluster geographically nearby Pearls onto the same day to minimize transit.
 - Preserve exact pearlId, lat, and lng from the input for every stop.
-- Respect the traveler's dates, hotel base, and high-level instructions.`,
+- Respect the traveler's dates, hotel base, and trip notes.`,
       responseSchema: itineraryResponseSchema,
       temperature: 0.3,
     });
