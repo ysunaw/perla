@@ -43,7 +43,8 @@ const itineraryResponseSchema: JsonSchemaObject = {
                 category: { type: "string" },
                 timeBlock: {
                   type: "string",
-                  description: "Suggested time window, e.g. 09:30 – 10:30",
+                  description:
+                    "Short organic moment or place highlight instead of a clock time (e.g. 'Morning garden stroll', 'Midday espresso pause', 'Golden hour walk', 'Evening izakaya')",
                 },
                 dwellMins: { type: "integer" },
                 transitNote: {
@@ -139,14 +140,14 @@ export async function POST(request: Request) {
 
     const paceGuidance =
       pace === "Packed"
-        ? "Packed full-day schedule (08:30 to 23:00): fill the ENTIRE day from early morning coffee through lunch, afternoon sightseeing/shopping, golden hour, dinner, and late-night drinks/strolls (aim for 7–10+ stops per day whenever enough Pearls exist, using brisk 15-min transit buffers)."
+        ? "Packed full-day rhythm: weave a rich arc from early morning coffee through lunch, afternoon sightseeing/shopping, golden hour, dinner, and late-night drinks/strolls (aim for 7–10+ stops per day whenever enough Pearls exist)."
         : pace === "Balanced"
-          ? "Balanced full schedule (09:30 to 21:00): aim for 5–6 well-paced stops per day."
-          : "Relaxed schedule (10:00 to 18:30): aim for 3–4 unhurried stops per day.";
+          ? "Balanced full-day rhythm: aim for 5–6 well-paced stops per day from morning through evening."
+          : "Relaxed unhurried rhythm: aim for 3–4 lingering stops per day.";
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are perla's master geographic route planner. Cluster the traveler's saved Pearls into logical, low-transit daily loops based on their real lat/lng coordinates, neighborhoods, their Hotel home base (when provided, prioritize places convenient to the hotel and note walk/transit time from the hotel to each day's first stop), and the traveler's trip notes. Only use pearlIds and coordinates from the provided saved Pearls list.",
+        "You are perla's master geographic route planner. Cluster the traveler's saved Pearls into logical, low-transit daily loops based on their real lat/lng coordinates, neighborhoods, their Hotel home base (when provided, prioritize places convenient to the hotel and note walk/transit time from the hotel to each day's first stop), and the traveler's trip notes. Only use pearlIds and coordinates from the provided saved Pearls list. For each stop's timeBlock, write a natural 2–4 word moment or highlight label (like 'Morning garden stroll', 'Midday coffee ritual', 'Afternoon vintage hunt', 'Golden hour walk', or 'Evening dinner table') instead of rigid clock times.",
       prompt: `Create a ${durationDays}-day itinerary at a "${pace}" pace${focusTags.length ? ` emphasizing: ${focusTags.join(", ")}` : ""}.
 Pace goal: ${paceGuidance}${briefBlock}
 Saved Pearls to schedule:
@@ -155,6 +156,7 @@ ${pearlListJson}
 Rules:
 - Cluster geographically nearby Pearls onto the same day to minimize transit.
 - Preserve exact pearlId, lat, and lng from the input for every stop.
+- Never put rigid clock times like "09:30 – 10:30" in timeBlock; instead write an evocative moment/highlight (e.g., "Morning stroll", "Afternoon gallery", "Sunset viewpoint", "Evening table").
 - Respect the traveler's dates, hotel base, and trip notes.`,
       responseSchema: itineraryResponseSchema,
       temperature: 0.3,

@@ -6,6 +6,7 @@ import {
   ItineraryStop,
   Pearl,
   ProjectBrief,
+  TimelyEvent,
   TripPace,
 } from "@/types/perla";
 
@@ -23,32 +24,164 @@ function haversineKm(
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-function formatTime(totalMins: number): string {
-  const h = Math.floor(totalMins / 60) % 24;
-  const m = totalMins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+const CLOCK_RANGE_RE = /^\s*\d{1,2}:\d{2}(\s*[–—-]\s*\d{1,2}:\d{2})?\s*$/;
+
+const AUTO_HIGHLIGHT_PATTERNS = new Set([
+  "Morning coffee ritual",
+  "Midday espresso pause",
+  "Afternoon café linger",
+  "Evening tea & sweets",
+  "Morning pastry & bite",
+  "Midday lunch highlight",
+  "Afternoon treat stop",
+  "Evening dinner table",
+  "Morning garden stroll",
+  "Midday park wander",
+  "Golden hour stroll",
+  "Twilight walk",
+  "Quiet morning gallery",
+  "Midday culture stop",
+  "Afternoon exhibition",
+  "Evening art & culture",
+  "Morning design walk",
+  "Midday architecture stop",
+  "Afternoon light & design",
+  "Illuminated evening walk",
+  "Morning shop browse",
+  "Midday boutique crawl",
+  "Afternoon vintage hunt",
+  "Evening street browse",
+  "Pre-dinner aperitif",
+  "Evening cocktail stop",
+  "Late-night nightcap",
+  "Morning stroll",
+  "Midday discovery",
+  "Afternoon wander",
+  "Evening highlight",
+]);
+
+export function isClockTimeLabel(label?: string | null): boolean {
+  if (!label) return true;
+  return CLOCK_RANGE_RE.test(label.trim());
 }
 
 /**
- * Recalculates realistic time blocks, areaFocus, and walking/transit notes for a day
- * after any manual drag-reorder, cross-day move, pearl drop, or stop deletion.
+ * Generates an organic moment / highlight label (e.g. "Morning garden stroll",
+ * "Afternoon exhibition", "Evening dinner table") from stop position & category.
+ */
+export function buildStopHighlightLabel(
+  stop: Pick<ItineraryStop, "category" | "name" | "timeBlock">,
+  idx: number,
+  totalStops: number,
+  options?: { preserveCustom?: boolean }
+): string {
+  const existing = stop.timeBlock?.trim() || "";
+  if (
+    options?.preserveCustom &&
+    existing &&
+    !isClockTimeLabel(existing) &&
+    !AUTO_HIGHLIGHT_PATTERNS.has(existing)
+  ) {
+    return existing;
+  }
+
+  const total = Math.max(1, totalStops);
+  const ratio = total === 1 ? 0 : idx / (total - 1);
+  const phase: "morning" | "midday" | "afternoon" | "evening" =
+    idx === 0 || ratio < 0.25
+      ? "morning"
+      : ratio < 0.52
+        ? "midday"
+        : ratio < 0.82
+          ? "afternoon"
+          : "evening";
+
+  const cat = `${stop.category || ""} ${stop.name || ""}`.toLowerCase();
+
+  if (cat.includes("nightlife") || cat.includes("bar") || cat.includes("izakaya") || cat.includes("jazz")) {
+    return phase === "morning" || phase === "midday"
+      ? "Pre-dinner aperitif"
+      : phase === "afternoon"
+        ? "Evening cocktail stop"
+        : "Late-night nightcap";
+  }
+
+  if (cat.includes("coffee") || cat.includes("tea") || cat.includes("café") || cat.includes("cafe") || cat.includes("bakery")) {
+    if (phase === "morning") return "Morning coffee ritual";
+    if (phase === "midday") return "Midday espresso pause";
+    if (phase === "afternoon") return "Afternoon café linger";
+    return "Evening tea & sweets";
+  }
+
+  if (cat.includes("food") || cat.includes("dining") || cat.includes("ramen") || cat.includes("sushi") || cat.includes("restaurant")) {
+    if (phase === "morning") return "Morning pastry & bite";
+    if (phase === "midday") return "Midday lunch highlight";
+    if (phase === "afternoon") return "Afternoon treat stop";
+    return "Evening dinner table";
+  }
+
+  if (cat.includes("nature") || cat.includes("park") || cat.includes("garden") || cat.includes("shrine") || cat.includes("view")) {
+    if (phase === "morning") return "Morning garden stroll";
+    if (phase === "midday") return "Midday park wander";
+    if (phase === "afternoon") return "Golden hour stroll";
+    return "Twilight walk";
+  }
+
+  if (cat.includes("architecture") || cat.includes("design")) {
+    if (phase === "morning") return "Morning design walk";
+    if (phase === "midday") return "Midday architecture stop";
+    if (phase === "afternoon") return "Afternoon light & design";
+    return "Illuminated evening walk";
+  }
+
+  if (cat.includes("culture") || cat.includes("art") || cat.includes("museum") || cat.includes("gallery") || cat.includes("exhibition") || cat.includes("book")) {
+    if (phase === "morning") return "Quiet morning gallery";
+    if (phase === "midday") return "Midday culture stop";
+    if (phase === "afternoon") return "Afternoon exhibition";
+    return "Evening art & culture";
+  }
+
+  if (cat.includes("shop") || cat.includes("vintage") || cat.includes("boutique") || cat.includes("market")) {
+    if (phase === "morning") return "Morning shop browse";
+    if (phase === "midday") return "Midday boutique crawl";
+    if (phase === "afternoon") return "Afternoon vintage hunt";
+    return "Evening street browse";
+  }
+
+  if (phase === "morning") return "Morning stroll";
+  if (phase === "midday") return "Midday discovery";
+  if (phase === "afternoon") return "Afternoon wander";
+  return "Evening highlight";
+}
+
+/**
+ * Ensures any legacy static clock time ("09:30 – 10:30") renders as a warm
+ * organic highlight label instead.
+ */
+export function formatStopHighlight(
+  stop: Pick<ItineraryStop, "category" | "name" | "timeBlock">,
+  idx: number,
+  totalStops: number
+): string {
+  const existing = stop.timeBlock?.trim();
+  if (existing && !isClockTimeLabel(existing)) {
+    return existing;
+  }
+  return buildStopHighlightLabel(stop, idx, totalStops);
+}
+
+/**
+ * Recalculates dynamic moment highlights, areaFocus, and walking/transit notes for a day
+ * after any manual drag-reorder, cross-day move, pearl/event drop, or stop deletion.
  */
 export function recalculateDay(
   day: ItineraryDay,
-  pace: TripPace,
+  _pace: TripPace,
   hotel?: HotelStay | null
 ): ItineraryDay {
-  const startBase =
-    pace === "Relaxed" ? 10 * 60 : pace === "Balanced" ? 9 * 60 + 30 : 8 * 60 + 30;
-  const buffer = pace === "Relaxed" ? 30 : pace === "Balanced" ? 20 : 15;
+  const totalStops = day.stops.length;
 
-  let cursor = startBase;
   const recalculatedStops: ItineraryStop[] = day.stops.map((stop, idx) => {
-    const dwell = Math.max(15, stop.dwellMins || 60);
-    const start = cursor;
-    const end = start + dwell;
-    cursor = end + buffer;
-
     let transitNote = "Start fresh right in this neighborhood.";
     if (idx === 0 && hotel) {
       const dist = haversineKm(hotel, stop);
@@ -67,7 +200,9 @@ export function recalculateDay(
 
     return {
       ...stop,
-      timeBlock: `${formatTime(start)} – ${formatTime(end)}`,
+      timeBlock: buildStopHighlightLabel(stop, idx, totalStops, {
+        preserveCustom: true,
+      }),
       transitNote,
     };
   });
@@ -105,7 +240,11 @@ export function pearlToItineraryStop(pearl: Pearl): ItineraryStop {
     lng: pearl.lng,
     neighborhood: pearl.neighborhood,
     category: pearl.category,
-    timeBlock: "10:00 – 11:00",
+    timeBlock: buildStopHighlightLabel(
+      { category: pearl.category, name: pearl.name, timeBlock: "" },
+      0,
+      1
+    ),
     dwellMins: Math.max(20, pearl.estimatedDurationMins || 60),
     transitNote: "Added manually to your route.",
     tip:
@@ -113,6 +252,56 @@ export function pearlToItineraryStop(pearl: Pearl): ItineraryStop {
       (pearl.vibeTags.length
         ? `Enjoy the ${pearl.vibeTags.slice(0, 2).join(" & ").toLowerCase()} vibe.`
         : "Take your time wandering the nearby streets."),
+  };
+}
+
+export function timelyEventToItineraryStop(event: TimelyEvent): ItineraryStop {
+  const highlightLabel = event.category
+    ? `Timely · ${event.category}`
+    : "Timely Exhibition";
+  const tipParts = [
+    event.dateWindow ? `${event.dateWindow}.` : "",
+    event.whyTimely || event.summary || "",
+  ].filter(Boolean);
+
+  return {
+    pearlId: `event-${event.id}`,
+    name: event.title,
+    lat: event.lat,
+    lng: event.lng,
+    neighborhood: event.neighborhood || event.venue,
+    category: event.category || "Exhibition",
+    timeBlock: highlightLabel,
+    dwellMins: 90,
+    transitNote: event.venue ? `Held at ${event.venue}.` : "Added from Timely Events.",
+    tip: tipParts.join(" ") || "Limited-time event during your trip window.",
+  };
+}
+
+export function addTimelyEventToItineraryDay(
+  plan: ItineraryPlan,
+  event: TimelyEvent,
+  targetDayNum: number,
+  insertIdx?: number,
+  hotel?: HotelStay | null
+): ItineraryPlan {
+  const newStop = timelyEventToItineraryStop(event);
+
+  const nextDays = plan.days.map((d) => {
+    if (d.dayNumber !== targetDayNum) return d;
+    const stops = [...d.stops];
+    const pos =
+      typeof insertIdx === "number"
+        ? Math.max(0, Math.min(stops.length, insertIdx))
+        : stops.length;
+    stops.splice(pos, 0, newStop);
+    return recalculateDay({ ...d, stops }, plan.pace, hotel);
+  });
+
+  return {
+    ...plan,
+    days: nextDays,
+    generatedAt: new Date().toISOString(),
   };
 }
 

@@ -276,12 +276,6 @@ function haversineKm(
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-function formatTime(totalMins: number): string {
-  const h = Math.floor(totalMins / 60) % 24;
-  const m = totalMins % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-}
-
 function categoryOrderScore(category: string): number {
   const c = category.toLowerCase();
   if (c.includes("coffee") || c.includes("nature")) return 1;
@@ -326,10 +320,6 @@ export function fallbackBuildItinerary(
       buckets[lightest].push(pearl);
     }
   });
-
-  const startMinBase =
-    pace === "Relaxed" ? 10 * 60 : pace === "Balanced" ? 9 * 60 + 30 : 8 * 60 + 30;
-  const bufferMins = pace === "Relaxed" ? 30 : pace === "Balanced" ? 20 : 15;
 
   // For Packed pace, top up each day to a full 7-8 stop AM-to-late-night arc using
   // nearby curated spots & neighborhood companions when the user has fewer saved pearls per day.
@@ -452,17 +442,10 @@ export function fallbackBuildItinerary(
         (a, b) => categoryOrderScore(a.category) - categoryOrderScore(b.category)
       );
 
-      let cursor = startMinBase;
       const neighborhoods = Array.from(new Set(ordered.map((p) => p.neighborhood)));
 
       const stops = ordered.map((pearl, stopIdx) => {
         const dwell = Math.max(30, pearl.estimatedDurationMins || 60);
-        if (pearl.category.toLowerCase().includes("nightlife") && cursor < 19 * 60) {
-          cursor = 19 * 60 + 30;
-        }
-        const start = cursor;
-        const end = cursor + dwell;
-        cursor = end + bufferMins;
 
         let transitNote = "Start fresh right in this neighborhood.";
         if (stopIdx === 0 && brief?.hotel) {
@@ -480,6 +463,49 @@ export function fallbackBuildItinerary(
           }
         }
 
+        const total = Math.max(1, ordered.length);
+        const ratio = total === 1 ? 0 : stopIdx / (total - 1);
+        const phase =
+          stopIdx === 0 || ratio < 0.25
+            ? "Morning"
+            : ratio < 0.52
+              ? "Midday"
+              : ratio < 0.82
+                ? "Afternoon"
+                : "Evening";
+        const catLow = pearl.category.toLowerCase();
+        const highlight = catLow.includes("coffee") || catLow.includes("tea")
+          ? phase === "Morning"
+            ? "Morning coffee ritual"
+            : phase === "Midday"
+              ? "Midday espresso pause"
+              : "Afternoon café linger"
+          : catLow.includes("food") || catLow.includes("dining")
+            ? phase === "Morning"
+              ? "Morning pastry & bite"
+              : phase === "Midday"
+                ? "Midday lunch highlight"
+                : "Evening dinner table"
+            : catLow.includes("nature") || catLow.includes("park")
+              ? phase === "Afternoon"
+                ? "Golden hour stroll"
+                : `${phase} garden stroll`
+              : catLow.includes("culture") || catLow.includes("art")
+                ? phase === "Morning"
+                  ? "Quiet morning gallery"
+                  : `${phase} exhibition`
+                : catLow.includes("architecture")
+                  ? `${phase} design walk`
+                  : catLow.includes("shop") || catLow.includes("vintage")
+                    ? phase === "Afternoon"
+                      ? "Afternoon vintage hunt"
+                      : `${phase} shop browse`
+                    : catLow.includes("nightlife")
+                      ? "Evening cocktail stop"
+                      : phase === "Morning"
+                        ? "Morning stroll"
+                        : `${phase} highlight`;
+
         return {
           pearlId: pearl.id,
           name: pearl.name,
@@ -487,7 +513,7 @@ export function fallbackBuildItinerary(
           lng: pearl.lng,
           neighborhood: pearl.neighborhood,
           category: pearl.category,
-          timeBlock: `${formatTime(start)} – ${formatTime(end)}`,
+          timeBlock: highlight,
           dwellMins: dwell,
           transitNote,
           tip:

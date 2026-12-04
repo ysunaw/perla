@@ -31,6 +31,7 @@ import {
   Pearl,
   TimelyEvent,
 } from "@/types/perla";
+import { formatStopHighlight } from "@/lib/itineraryEditor";
 import {
   buildPearlEmbedHtml,
   buildSinglePinGoogleMapsUrl,
@@ -719,8 +720,8 @@ export default function LeafletMap({
                             >
                               Day {day.dayNumber} · #{idx + 1}
                             </span>
-                            <span className="font-mono text-[11px] text-plum-600">
-                              {stop.timeBlock}
+                            <span className="rounded-full bg-lilac-100 px-2 py-0.5 text-[10.5px] font-semibold text-lavender-700">
+                              {formatStopHighlight(stop, idx, day.stops.length)}
                             </span>
                           </div>
                           <h3 className="font-display text-base font-medium leading-snug text-plum">

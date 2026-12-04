@@ -3,6 +3,7 @@ import {
   ItineraryDay,
   TravelProject,
 } from "@/types/perla";
+import { formatStopHighlight } from "./itineraryEditor";
 
 function escapeXml(text: string): string {
   return text
@@ -341,9 +342,10 @@ export function buildTripMarkdown(project: TravelProject): string {
         const sourceUrl =
           matchedPearl?.sourceUrl || extractFirstUrl(matchedPearl?.sourceNote);
 
+        const highlight = formatStopHighlight(stop, i, day.stops.length);
         lines.push(
-          `#### ${i + 1}. ${stop.timeBlock} — [${stop.name}](${pinUrl})`,
-          `- **Location:** ${stop.neighborhood} · **Category:** ${stop.category} · **Planned time:** ~${stop.dwellMins} mins`
+          `#### ${i + 1}. ${highlight} — [${stop.name}](${pinUrl})`,
+          `- **Location:** ${stop.neighborhood} · **Category:** ${stop.category} · **Suggested pace:** ~${stop.dwellMins} mins`
         );
         if (matchedPearl?.summary) {
           lines.push(`- **About:** ${matchedPearl.summary}`);
@@ -493,10 +495,10 @@ export function openPrintablePdfJournal(project: TravelProject): boolean {
             <ol class="stops">
               ${day.stops
                 .map(
-                  (s) => `
+                  (s, sIdx) => `
                 <li>
                   <div class="stop-top">
-                    <span class="mono">${escapeHtml(s.timeBlock)}</span>
+                    <span class="mono">${escapeHtml(formatStopHighlight(s, sIdx, day.stops.length))}</span>
                     <strong>${escapeHtml(s.name)}</strong>
                     <span class="muted">${escapeHtml(s.neighborhood)} · ${s.dwellMins}m</span>
                   </div>

@@ -37,7 +37,9 @@ import {
 import {
   addBlankDayToItinerary,
   addPearlToItineraryDay,
+  addTimelyEventToItineraryDay,
   createBlankItinerary,
+  formatStopHighlight,
   moveStopInItinerary,
   removeDayFromItinerary,
   removeStopFromItinerary,
@@ -67,7 +69,8 @@ const FOCUS_TAGS: FocusTag[] = [
 
 type DragPayload =
   | { type: "stop"; dayNumber: number; stopIndex: number }
-  | { type: "pearl"; pearlId: string };
+  | { type: "pearl"; pearlId: string }
+  | { type: "event"; eventId: string };
 
 interface ItineraryTabProps {
   projectBrief: ProjectBrief;
@@ -150,6 +153,18 @@ export function ItineraryTab({
       d.stops.forEach((s) => ids.add(s.pearlId))
     );
     return ids;
+  }, [itinerary]);
+
+  const scheduledEventDayMap = useMemo(() => {
+    const map = new Map<string, number>();
+    itinerary?.days.forEach((d) => {
+      d.stops.forEach((s) => {
+        if (s.pearlId.startsWith("event-")) {
+          map.set(s.pearlId.slice(6), d.dayNumber);
+        }
+      });
+    });
+    return map;
   }, [itinerary]);
 
   const unscheduledPearls = useMemo(
@@ -248,6 +263,13 @@ export function ItineraryTab({
     e.dataTransfer.setData("application/perla-dnd", JSON.stringify(payload));
   };
 
+  const handleDragStartEvent = (e: React.DragEvent, eventId: string) => {
+    const payload: DragPayload = { type: "event", eventId };
+    setDragging(payload);
+    e.dataTransfer.effectAllowed = "copyMove";
+    e.dataTransfer.setData("application/perla-dnd", JSON.stringify(payload));
+  };
+
   const handleDragEnd = () => {
     setDragging(null);
     setDropTarget(null);
@@ -274,9 +296,14 @@ export function ItineraryTab({
     const payload = readPayload(e);
     setDragging(null);
     setDropTarget(null);
-    if (!payload || !itinerary) return;
+    if (!payload) return;
+
+    const basePlan =
+      itinerary ||
+      createBlankItinerary(projectBrief, durationDays, pace, focusTags);
 
     if (payload.type === "stop") {
+      if (!itinerary) return;
       const targetDay = itinerary.days.find(
         (d) => d.dayNumber === targetDayNum
       );
@@ -296,10 +323,23 @@ export function ItineraryTab({
     } else if (payload.type === "pearl") {
       const pearl = pearls.find((p) => p.id === payload.pearlId);
       if (!pearl) return;
+      const target = Math.min(targetDayNum, basePlan.days.length);
       const updated = addPearlToItineraryDay(
-        itinerary,
+        basePlan,
         pearl,
-        targetDayNum,
+        target,
+        insertIdx,
+        projectBrief.hotel
+      );
+      onItineraryGenerated(updated);
+    } else if (payload.type === "event") {
+      const ev = timelyEvents?.events.find((item) => item.id === payload.eventId);
+      if (!ev) return;
+      const target = Math.min(targetDayNum, basePlan.days.length);
+      const updated = addTimelyEventToItineraryDay(
+        basePlan,
+        ev,
+        target,
         insertIdx,
         projectBrief.hotel
       );
@@ -315,6 +355,21 @@ export function ItineraryTab({
     const updated = addPearlToItineraryDay(
       basePlan,
       pearl,
+      target,
+      undefined,
+      projectBrief.hotel
+    );
+    onItineraryGenerated(updated);
+  };
+
+  const handleQuickAddEvent = (ev: TimelyEvent, dayNum: number) => {
+    const basePlan =
+      itinerary ||
+      createBlankItinerary(projectBrief, durationDays, pace, focusTags);
+    const target = Math.min(dayNum, basePlan.days.length);
+    const updated = addTimelyEventToItineraryDay(
+      basePlan,
+      ev,
       target,
       undefined,
       projectBrief.hotel
@@ -370,7 +425,7 @@ export function ItineraryTab({
       editingStop.dayNumber,
       editingStop.stopIdx,
       {
-        timeBlock: editingStop.timeBlock.trim() || "10:00 – 11:00",
+        timeBlock: editingStop.timeBlock.trim() || "Morning stroll",
         dwellMins: dwell,
         tip: editingStop.tip.trim(),
       }
@@ -656,10 +711,10 @@ export function ItineraryTab({
         </div>
       )}
 
-      {/* Timely Events & Special Exhibitions Card */}
+      {/* Timely Events & Special Exhibitions Card — Draggable into any Day */}
       {(timelyEvents || eventsError || isResearchingEvents) && (
         <div className="overflow-hidden rounded-2xl border border-lilac-200 bg-white shadow-soft">
-          <div className="flex items-center justify-between gap-2 border-b border-lilac-100 bg-pearl-blush px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-dashed border-lilac-200 bg-pearl-blush px-4 py-3">
             <div>
               <div className="flex items-center gap-1.5">
                 <Ticket className="h-3.5 w-3.5 text-lavender-700" />
@@ -669,6 +724,9 @@ export function ItineraryTab({
               </div>
               <p className="mt-0.5 font-mono text-[10px] text-plum-600">
                 {timelyEvents?.dateSummary || dateWindowLabel}
+              </p>
+              <p className="mt-0.5 text-[10.5px] text-plum-600">
+                Drag any exhibition onto a day below, or tap + Day
               </p>
             </div>
             <button
@@ -694,75 +752,117 @@ export function ItineraryTab({
 
           {timelyEvents && (
             <div className="divide-y divide-lilac-100">
-              {timelyEvents.events.map((ev) => (
-                <div
-                  key={ev.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onFocusEvent(ev)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onFocusEvent(ev);
-                    }
-                  }}
-                  className="group cursor-pointer p-3.5 transition hover:bg-lilac-50/70"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-rose-soft px-2 py-0.5 text-[10px] font-semibold text-rose-ink">
-                          {ev.category}
-                        </span>
-                        <span className="font-mono text-[10px] text-plum-600">
-                          {ev.dateWindow}
-                        </span>
-                      </div>
-                      <h4 className="font-display text-sm font-medium text-plum group-hover:text-lavender-700">
-                        {ev.title}
-                      </h4>
-                      <p className="mt-0.5 flex items-center gap-1 text-[11px] text-plum-600">
-                        <MapPin className="h-3 w-3 shrink-0 text-lavender" />
-                        {ev.venue} · {ev.neighborhood}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSaveEventAsPearl(ev);
-                      }}
-                      title="Save this event as a Pearl"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-lilac-100 px-2.5 py-1 text-[10px] font-semibold text-plum transition hover:bg-lavender hover:text-white"
-                    >
-                      <Plus className="h-3 w-3" />
-                      Pin
-                    </button>
-                  </div>
+              {timelyEvents.events.map((ev) => {
+                const isDraggingEvent =
+                  dragging?.type === "event" && dragging.eventId === ev.id;
+                const scheduledDay = scheduledEventDayMap.get(ev.id);
 
-                  <p className="mt-1.5 text-xs leading-relaxed text-plum-700">
-                    {ev.summary}
-                  </p>
-                  <p className="mt-1.5 rounded-xl bg-paper-warm px-2.5 py-1.5 font-hand text-[14px] leading-snug text-plum-800">
-                    <span className="font-sans text-[11px] font-bold text-plum">
-                      Why now:
-                    </span>{" "}
-                    {ev.whyTimely}
-                  </p>
-                  {ev.sourceUrl && (
-                    <a
-                      href={ev.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-lavender-700 hover:underline"
+                return (
+                  <div
+                    key={ev.id}
+                    draggable
+                    onDragStart={(e) => handleDragStartEvent(e, ev.id)}
+                    onDragEnd={handleDragEnd}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onFocusEvent(ev)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onFocusEvent(ev);
+                      }
+                    }}
+                    title="Drag onto any day below, or click to preview on the map"
+                    className={`group flex cursor-grab gap-2 p-3.5 transition active:cursor-grabbing ${
+                      isDraggingEvent
+                        ? "opacity-45 bg-lilac-50"
+                        : "hover:bg-lilac-50/70"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 shrink-0 text-plum-400 opacity-65 transition group-hover:text-lavender group-hover:opacity-100"
                     >
-                      Event details
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
-              ))}
+                      <GripVertical className="h-3.5 w-3.5" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-full bg-rose-soft px-2 py-0.5 text-[10px] font-semibold text-rose-ink">
+                              {ev.category}
+                            </span>
+                            <span className="font-mono text-[10px] text-plum-600">
+                              {ev.dateWindow}
+                            </span>
+                            {scheduledDay && (
+                              <span className="rounded-full bg-matcha-soft px-2 py-0.5 font-mono text-[9.5px] font-semibold text-matcha-ink">
+                                In Day {scheduledDay}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="font-display text-sm font-medium text-plum group-hover:text-lavender-700">
+                            {ev.title}
+                          </h4>
+                          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-plum-600">
+                            <MapPin className="h-3 w-3 shrink-0 text-lavender" />
+                            {ev.venue} · {ev.neighborhood}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuickAddEvent(ev, quickAddDay);
+                            }}
+                            title={`Add "${ev.title}" to Day ${quickAddDay}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-1 text-[10px] font-semibold text-white shadow-soft-sm transition hover:bg-lavender-700"
+                          >
+                            <Plus className="h-3 w-3" />
+                            Day {quickAddDay}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSaveEventAsPearl(ev);
+                            }}
+                            title="Also save this event to your Pearls list"
+                            className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-plum-700 transition hover:border-lavender hover:bg-lilac-50"
+                          >
+                            Pin
+                          </button>
+                        </div>
+                      </div>
+
+                      <p className="mt-1.5 text-xs leading-relaxed text-plum-700">
+                        {ev.summary}
+                      </p>
+                      <p className="mt-1.5 rounded-xl bg-paper-warm px-2.5 py-1.5 font-hand text-[14px] leading-snug text-plum-800">
+                        <span className="font-sans text-[11px] font-bold text-plum">
+                          Why now:
+                        </span>{" "}
+                        {ev.whyTimely}
+                      </p>
+                      {ev.sourceUrl && (
+                        <a
+                          href={ev.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-lavender-700 hover:underline"
+                        >
+                          Event details
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
@@ -770,14 +870,24 @@ export function ItineraryTab({
 
       {/* Generated or Custom Drag-and-Drop Itinerary */}
       {!itinerary ? (
-        <div className="rounded-2xl border border-dashed border-lilac-300 bg-white/75 p-6 text-center">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+          }}
+          onDrop={(e) => handleDropOnTarget(e, 1)}
+          className={`rounded-2xl border border-dashed p-6 text-center transition ${
+            dragging
+              ? "border-2 border-lavender bg-lilac-50/80 shadow-soft-glow"
+              : "border-lilac-300 bg-white/75"
+          }`}
+        >
           <Calendar className="mx-auto mb-2 h-6 w-6 text-lavender" />
           <p className="font-display text-base font-medium text-plum">
-            Ready to map your rhythm
+            {dragging ? "Drop here to start Day 01" : "Ready to map your rhythm"}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-plum-600">
-            Auto-weave your Pearls with AI above, or start a blank canvas to
-            drag and drop Pearls onto days yourself.
+            Auto-weave your Pearls with AI above, or drag Pearls &amp; Timely
+            Exhibitions right here to start shaping your days.
           </p>
           <button
             type="button"
@@ -945,8 +1055,8 @@ export function ItineraryTab({
                                     timeBlock: e.target.value,
                                   })
                                 }
-                                placeholder="09:30 – 10:30"
-                                className="rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 font-mono text-xs text-plum focus:border-lavender focus:outline-none"
+                                placeholder="e.g. Morning stroll, sunset walk"
+                                className="rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
                               />
                               <input
                                 type="number"
@@ -1052,8 +1162,23 @@ export function ItineraryTab({
                           {/* Stop Content */}
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
-                              <span className="font-mono text-[11px] text-plum-600">
-                                {stop.timeBlock}
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+                                  stop.pearlId.startsWith("event-")
+                                    ? "bg-rose-soft text-rose-ink"
+                                    : "bg-lilac-100/90 text-lavender-700"
+                                }`}
+                              >
+                                {stop.pearlId.startsWith("event-") ? (
+                                  <Ticket className="h-2.5 w-2.5 shrink-0" />
+                                ) : (
+                                  <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                                )}
+                                {formatStopHighlight(
+                                  stop,
+                                  idx,
+                                  day.stops.length
+                                )}
                               </span>
 
                               {/* Quick Modify Controls: Up / Down / Edit / Remove */}
@@ -1093,13 +1218,17 @@ export function ItineraryTab({
                                     setEditingStop({
                                       dayNumber: day.dayNumber,
                                       stopIdx: idx,
-                                      timeBlock: stop.timeBlock,
+                                      timeBlock: formatStopHighlight(
+                                        stop,
+                                        idx,
+                                        day.stops.length
+                                      ),
                                       dwellMins: String(stop.dwellMins),
                                       tip: stop.tip,
                                     });
                                   }}
                                   aria-label={`Edit ${stop.name}`}
-                                  title="Edit time or tip"
+                                  title="Edit highlight or tip"
                                   className="rounded-md p-1 text-plum-400 transition hover:bg-lilac-100 hover:text-plum"
                                 >
                                   <Edit3 className="h-3 w-3" />
