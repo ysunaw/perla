@@ -1,0 +1,95 @@
+import { Pearl } from "@/types/perla";
+
+export const SEED_TOKYO_PEARLS: Pearl[] = [
+  {
+    id: "seed-tokyo-1",
+    name: "Koffee Mameya",
+    lat: 35.6669,
+    lng: 139.7109,
+    category: "Coffee & Tea",
+    neighborhood: "Omotesando",
+    estimatedDurationMins: 40,
+    vibeTags: ["Craft Coffee", "Minimalist", "Ritual"],
+    summary:
+      "Intimate cedar-wood tasting bar where lab-coated baristas guide you through rare single-origin roasts from around the world.",
+    createdAt: "2026-01-01T09:00:00.000Z",
+  },
+  {
+    id: "seed-tokyo-2",
+    name: "Nezu Museum & Garden",
+    lat: 35.6622,
+    lng: 139.717,
+    category: "Architecture",
+    neighborhood: "Minami-Aoyama",
+    estimatedDurationMins: 105,
+    vibeTags: ["Kengo Kuma", "Tranquil", "Garden"],
+    summary:
+      "Bamboo-lined gallery designed by Kengo Kuma housing pre-modern East Asian art, opening onto a mossy hillside garden with teahouses.",
+    createdAt: "2026-01-01T09:05:00.000Z",
+  },
+  {
+    id: "seed-tokyo-3",
+    name: "Yanaka Ginza & Kayaba Coffee",
+    lat: 35.7277,
+    lng: 139.7662,
+    category: "Hidden Gem",
+    neighborhood: "Yanaka",
+    estimatedDurationMins: 90,
+    vibeTags: ["Old Tokyo", "Retro Kissaten", "Stroll"],
+    summary:
+      "Survived wartime bombings to preserve 1950s shitamachi charm — descend the Sunset Stairs for croquettes and egg sandwiches in a 1916 machiya.",
+    createdAt: "2026-01-01T09:10:00.000Z",
+  },
+  {
+    id: "seed-tokyo-4",
+    name: "Daikanyama T-Site",
+    lat: 35.6489,
+    lng: 139.6996,
+    category: "Culture & Art",
+    neighborhood: "Daikanyama",
+    estimatedDurationMins: 75,
+    vibeTags: ["Design Books", "Vinyl", "Architectural"],
+    summary:
+      "Three interconnected glass pavilions wrapped in braided white latticework, filled with rare art monographs, jazz vinyl, and the Anjin lounge.",
+    createdAt: "2026-01-01T09:15:00.000Z",
+  },
+  {
+    id: "seed-tokyo-5",
+    name: "Bar Trench",
+    lat: 35.6476,
+    lng: 139.7082,
+    category: "Nightlife",
+    neighborhood: "Ebisu",
+    estimatedDurationMins: 80,
+    vibeTags: ["Botanical Cocktails", "Intimate", "Late Night"],
+    summary:
+      "Candlelit apothecary cocktail room specializing in Japanese botanicals, absinthe rituals, and whisper-quiet late-night hospitality.",
+    createdAt: "2026-01-01T09:20:00.000Z",
+  },
+  {
+    id: "seed-tokyo-6",
+    name: "Kiyosumi Teien & Arise Coffee",
+    lat: 35.6805,
+    lng: 139.7977,
+    category: "Nature & Parks",
+    neighborhood: "Kiyosumi-Shirakawa",
+    estimatedDurationMins: 95,
+    vibeTags: ["Stepping Stones", "Roastery", "Slow Morning"],
+    summary:
+      "Meiji-era strolling pond garden ringed by prized granite boulders, paired with Tokyo's laid-back riverside indie coffee district.",
+    createdAt: "2026-01-01T09:25:00.000Z",
+  },
+  {
+    id: "seed-tokyo-7",
+    name: "Omoide Yokocho & Torishige",
+    lat: 35.693,
+    lng: 139.6995,
+    category: "Dining",
+    neighborhood: "Shinjuku",
+    estimatedDurationMins: 85,
+    vibeTags: ["Charcoal Yakitori", "Lantern Alley", "Atmospheric"],
+    summary:
+      "Smoky post-war alleyway glowing with red paper lanterns where tiny counter-only counters grill binchotan skewers inches from the train tracks.",
+    createdAt: "2026-01-01T09:30:00.000Z",
+  },
+];

@@ -1,0 +1,630 @@
+"use client";
+
+import React, { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  BedDouble,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Cloud,
+  Compass,
+  Download,
+  Edit3,
+  FolderHeart,
+  Info,
+  MapPin,
+  Route,
+  Sparkles,
+} from "lucide-react";
+import { PerlaLogo } from "./PerlaLogo";
+import { CityStampIcon } from "./CityStampIcon";
+import { MapCanvas } from "./MapCanvas";
+import type { MapFocusTarget } from "./LeafletMap";
+import { PearlsTab } from "./PearlsTab";
+import { ItineraryTab } from "./ItineraryTab";
+import { HiddenPearlsTab } from "./HiddenPearlsTab";
+import { ProjectFormModal } from "./ProjectFormModal";
+import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
+import { ExportTripModal } from "./ExportTripModal";
+import { HoveringTravelAgent } from "./HoveringTravelAgent";
+import {
+  CreateProjectInput,
+  useTravelProjects,
+} from "@/hooks/useTravelProjects";
+import { SEED_TRAVEL_PROJECTS } from "@/data/seedProjects";
+import {
+  ActiveTab,
+  formatDateRange,
+  HiddenPearl,
+  HotelStay,
+  ItineraryStop,
+  Pearl,
+  PROJECT_ACCENTS,
+  TimelyEvent,
+} from "@/types/perla";
+
+interface PerlaWorkspaceProps {
+  projectId: string;
+}
+
+export function PerlaWorkspace({ projectId }: PerlaWorkspaceProps) {
+  const router = useRouter();
+  const {
+    projects,
+    hydrated,
+    updateProjectBrief,
+    addPearlToProject,
+    updatePearlInProject,
+    deletePearlFromProject,
+    resetProjectPearls,
+    setProjectItinerary,
+    setProjectTimelyEvents,
+    saveTimelyEventToProject,
+    setProjectRecommendations,
+    saveHiddenPearlToProject,
+    setProjectHotel,
+    importProjects,
+  } = useTravelProjects();
+
+  const project = useMemo(
+    () => projects.find((p) => p.id === projectId) || null,
+    [projects, projectId]
+  );
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>("pearls");
+  const [selectedDay, setSelectedDay] = useState<number | "all">("all");
+  const [focusTarget, setFocusTarget] = useState<MapFocusTarget | null>(null);
+  const [aiMode, setAiMode] = useState<"gemini" | "demo" | null>(null);
+  const [briefExpanded, setBriefExpanded] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === message ? null : prev));
+    }, 3200);
+  }, []);
+
+  const handleSelectPearl = useCallback((pearl: Pearl) => {
+    setFocusTarget({
+      id: pearl.id,
+      lat: pearl.lat,
+      lng: pearl.lng,
+      kind: "pearl",
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handleFocusStop = useCallback(
+    (dayNumber: number, stop: ItineraryStop, idx: number) => {
+      setFocusTarget({
+        id: `${dayNumber}-${stop.pearlId}-${idx}`,
+        lat: stop.lat,
+        lng: stop.lng,
+        kind: "stop",
+        nonce: Date.now(),
+      });
+    },
+    []
+  );
+
+  const handleFocusEvent = useCallback((ev: TimelyEvent) => {
+    setFocusTarget({
+      id: ev.id,
+      lat: ev.lat,
+      lng: ev.lng,
+      kind: "event",
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handleFocusHidden = useCallback((hidden: HiddenPearl) => {
+    setFocusTarget({
+      id: hidden.id,
+      lat: hidden.lat,
+      lng: hidden.lng,
+      kind: "hidden",
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handleSaveHidden = useCallback(
+    (hidden: HiddenPearl) => {
+      if (!project) return;
+      const saved = saveHiddenPearlToProject(project.id, hidden);
+      setActiveTab("pearls");
+      setFocusTarget({
+        id: saved.id,
+        lat: saved.lat,
+        lng: saved.lng,
+        kind: "pearl",
+        nonce: Date.now(),
+      });
+      showToast(`Saved “${saved.name}” to ${project.name}`);
+    },
+    [project, saveHiddenPearlToProject, showToast]
+  );
+
+  const handleSaveEvent = useCallback(
+    (ev: TimelyEvent) => {
+      if (!project) return;
+      const saved = saveTimelyEventToProject(project.id, ev);
+      showToast(`Pinned “${ev.title}” to your Pearls`);
+      setFocusTarget({
+        id: saved.id,
+        lat: saved.lat,
+        lng: saved.lng,
+        kind: "pearl",
+        nonce: Date.now(),
+      });
+    },
+    [project, saveTimelyEventToProject, showToast]
+  );
+
+  const handleUpdateBrief = (values: CreateProjectInput) => {
+    if (!project) return;
+    updateProjectBrief(project.id, values);
+    setEditModalOpen(false);
+    showToast("Updated trip brief, hotel & dates");
+  };
+
+  const handleSetHotelFromAgent = useCallback(
+    (hotel: HotelStay) => {
+      if (!project) return;
+      setProjectHotel(project.id, hotel);
+      setFocusTarget({
+        id: "hotel-base",
+        lat: hotel.lat,
+        lng: hotel.lng,
+        kind: "hotel",
+        nonce: Date.now(),
+      });
+      showToast(`Pinned hotel base: ${hotel.name}`);
+    },
+    [project, setProjectHotel, showToast]
+  );
+
+  if (hydrated && !project) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-lilac-50 bg-soft-mesh p-6 text-center">
+        <div className="max-w-md rounded-3xl border border-lilac-200 bg-white p-8 shadow-soft">
+          <div className="mx-auto mb-4 flex justify-center">
+            <PerlaLogo size={52} />
+          </div>
+          <h1 className="font-display text-2xl font-medium text-plum">
+            Travel Folder Not Found
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-plum-600">
+            This travel plan may have been removed or renamed. Head back to your
+            Travel folder to open or start a plan.
+          </p>
+          <Link
+            href="/"
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-lavender px-5 py-2.5 text-xs font-semibold text-white shadow-soft-sm hover:bg-lavender-700"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Travel Folder
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const activeProject = project || SEED_TRAVEL_PROJECTS[0];
+  const accentStyle =
+    PROJECT_ACCENTS[activeProject.accent] || PROJECT_ACCENTS.violet;
+  const canResetSeed = SEED_TRAVEL_PROJECTS.some(
+    (s) => s.id === activeProject.id
+  );
+
+  const projectBrief = {
+    name: activeProject.name,
+    destination: activeProject.destination,
+    placesToGo: activeProject.placesToGo,
+    dateMode: activeProject.dateMode,
+    startDate: activeProject.startDate,
+    endDate: activeProject.endDate,
+    flexibleDays: activeProject.flexibleDays,
+    flexibleWindow: activeProject.flexibleWindow,
+    hotel: activeProject.hotel || null,
+    instructions: activeProject.instructions,
+  };
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-paper lg:flex-row">
+      {/* Left Control Panel */}
+      <aside className="flex h-[56vh] w-full shrink-0 flex-col border-b border-lilac-200 bg-paper perla-dotgrid lg:h-full lg:w-[445px] lg:border-b-0 lg:border-r xl:w-[475px]">
+        {/* Signature Project Color Ribbon */}
+        <div className={`h-1.5 w-full shrink-0 ${accentStyle.bg}`} />
+
+        {/* Soft Lavender Breadcrumb + Project Switcher + Online Share */}
+        <div className="flex items-center justify-between gap-2 border-b border-lilac-200/80 bg-paper-cream/90 px-4 py-2 backdrop-blur-sm">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300/80 bg-white px-3 py-1 text-[11px] font-bold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:text-lavender-700"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            <FolderHeart className="h-3 w-3 text-lavender" />
+            Travel
+          </Link>
+
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="Switch travel project"
+              value={activeProject.id}
+              onChange={(e) => {
+                setSelectedDay("all");
+                setFocusTarget(null);
+                router.push(`/travel?id=${e.target.value}`);
+              }}
+              className="max-w-[148px] truncate rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-plum focus:border-lavender focus:outline-none"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setExportModalOpen(true)}
+              title="Export to Google Maps, Notion Markdown, or PDF"
+              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
+            >
+              <Download className="h-3 w-3 text-rose-accent" />
+              <span>Export</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSyncModalOpen(true)}
+              title="Share link or migrate to online workspace"
+              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
+            >
+              <Cloud className="h-3 w-3 text-lavender" />
+              <span>Share</span>
+            </button>
+
+            {aiMode === "demo" && (
+              <span
+                title="Add GEMINI_API_KEY in .env.local for live Gemini AI"
+                className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-0.5 font-mono text-[10px] text-plum-600"
+              >
+                <Info className="h-2.5 w-2.5 text-lavender" />
+                demo
+              </span>
+            )}
+            {aiMode === "gemini" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-pearl-mist px-2 py-0.5 font-mono text-[10px] text-plum">
+                <Sparkles className="h-2.5 w-2.5 text-lavender" />
+                live
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Project Identity Header */}
+        <header className="border-b border-lilac-200/80 bg-white/95 px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <PerlaLogo size={36} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate font-display text-xl font-medium tracking-tight text-plum">
+                    {activeProject.name}
+                  </h1>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${accentStyle.bg} ${accentStyle.border} ${accentStyle.text}`}
+                  >
+                    <CityStampIcon
+                      stamp={activeProject.emoji}
+                      destination={activeProject.destination}
+                      name={activeProject.name}
+                      size={16}
+                    />
+                    {activeProject.destination.split(",")[0]}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-plum-600">
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="h-3 w-3 text-lavender" />
+                    {formatDateRange(
+                      activeProject.startDate,
+                      activeProject.endDate,
+                      activeProject.dateMode,
+                      activeProject.flexibleDays,
+                      activeProject.flexibleWindow
+                    )}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(true)}
+                title="Edit trip brief, hotel & dates"
+                className="rounded-xl border border-lilac-200 bg-lilac-50 p-1.5 text-plum-600 transition hover:border-lilac-300 hover:bg-lilac-100 hover:text-plum"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setBriefExpanded((v) => !v)}
+                title="Toggle trip brief & instructions"
+                className="inline-flex items-center gap-1 rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-plum-700 transition hover:border-lavender hover:bg-lilac-50"
+              >
+                Brief
+                {briefExpanded ? (
+                  <ChevronUp className="h-3 w-3" />
+                ) : (
+                  <ChevronDown className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Hotel Base Bar (Click to fly or add hotel) */}
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-lilac-200/80 bg-butter-soft/45 px-3 py-1.5">
+            {activeProject.hotel ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setFocusTarget({
+                    id: "hotel-base",
+                    lat: activeProject.hotel!.lat,
+                    lng: activeProject.hotel!.lng,
+                    kind: "hotel",
+                    nonce: Date.now(),
+                  })
+                }
+                className="flex min-w-0 items-center gap-1.5 text-left text-[11px] font-bold text-butter-ink hover:underline"
+              >
+                <BedDouble className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {activeProject.hotel.name}
+                  {activeProject.hotel.neighborhood
+                    ? ` · ${activeProject.hotel.neighborhood}`
+                    : ""}
+                </span>
+              </button>
+            ) : (
+              <span className="flex items-center gap-1.5 text-[11px] font-medium text-plum-600">
+                <BedDouble className="h-3.5 w-3.5 text-butter-ink" />
+                Add hotel to prioritize nearby spots
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setEditModalOpen(true)}
+              className="shrink-0 rounded-full bg-white/90 px-2.5 py-0.5 text-[10px] font-bold text-plum shadow-soft-sm transition hover:bg-white"
+            >
+              {activeProject.hotel ? "Change" : "+ Add Hotel"}
+            </button>
+          </div>
+
+          {/* Collapsible High-Level Brief & Places Drawer */}
+          {briefExpanded && (
+            <div className="mt-3 rounded-2xl border border-lilac-200 bg-paper-warm p-3">
+              <p className="font-hand text-[15px] leading-snug text-plum-800">
+                {activeProject.instructions ||
+                  "No high-level notes yet — tap edit to add your trip brief~"}
+              </p>
+              {activeProject.placesToGo && (
+                <p className="mt-2 flex items-start gap-1.5 text-[11px] font-semibold text-lavender-700">
+                  <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>{activeProject.placesToGo}</span>
+                </p>
+              )}
+            </div>
+          )}
+        </header>
+
+        {/* Colorful Curated 3-Tab Switcher */}
+        <nav
+          aria-label="PERLA workspace views"
+          className="border-b border-lilac-200/80 bg-lilac-50 px-4 py-2.5"
+        >
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-lilac-200 bg-white p-1 shadow-soft-sm">
+            <button
+              type="button"
+              onClick={() => setActiveTab("pearls")}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+                activeTab === "pearls"
+                  ? "bg-lavender text-white shadow-soft-sm"
+                  : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
+              }`}
+            >
+              <Compass
+                className={`h-3.5 w-3.5 ${
+                  activeTab === "pearls" ? "text-white" : "text-lavender"
+                }`}
+              />
+              <span>Pearls</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
+                  activeTab === "pearls"
+                    ? "bg-white/25 text-white"
+                    : "bg-lilac-100 text-plum-700"
+                }`}
+              >
+                {activeProject.pearls.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("itinerary")}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+                activeTab === "itinerary"
+                  ? "bg-rose-accent text-white shadow-soft-sm"
+                  : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
+              }`}
+            >
+              <Route
+                className={`h-3.5 w-3.5 ${
+                  activeTab === "itinerary" ? "text-white" : "text-rose-accent"
+                }`}
+              />
+              <span>Itinerary</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("hidden")}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
+                activeTab === "hidden"
+                  ? "bg-pearl-mist text-plum shadow-soft-sm"
+                  : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-lavender" />
+              <span>Along Way</span>
+            </button>
+          </div>
+        </nav>
+
+        {/* Scrollable Tab Content */}
+        <div className="perla-scroll flex-1 overflow-y-auto px-4 py-4">
+          {activeTab === "pearls" && (
+            <PearlsTab
+              projectBrief={projectBrief}
+              pearls={activeProject.pearls}
+              selectedPearlId={
+                focusTarget?.kind === "pearl" ? focusTarget.id : null
+              }
+              canResetSeed={canResetSeed}
+              onSelectPearl={handleSelectPearl}
+              onAddPearl={(pearl) => addPearlToProject(activeProject.id, pearl)}
+              onUpdatePearl={(pearlId, patch) =>
+                updatePearlInProject(activeProject.id, pearlId, patch)
+              }
+              onDeletePearl={(pearlId) =>
+                deletePearlFromProject(activeProject.id, pearlId)
+              }
+              onResetSeed={() => {
+                resetProjectPearls(activeProject.id);
+                setSelectedDay("all");
+                setFocusTarget(null);
+                showToast(`Restored ${activeProject.name} starter pearls`);
+              }}
+              onAiModeDetected={setAiMode}
+            />
+          )}
+
+          {activeTab === "itinerary" && (
+            <ItineraryTab
+              projectBrief={projectBrief}
+              pearls={activeProject.pearls}
+              itinerary={activeProject.itinerary}
+              timelyEvents={activeProject.timelyEvents || null}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+              onItineraryGenerated={(plan) =>
+                setProjectItinerary(activeProject.id, plan)
+              }
+              onTimelyEventsLoaded={(bundle) =>
+                setProjectTimelyEvents(activeProject.id, bundle)
+              }
+              onFocusStop={handleFocusStop}
+              onFocusEvent={handleFocusEvent}
+              onSaveEventAsPearl={handleSaveEvent}
+              onAiModeDetected={setAiMode}
+            />
+          )}
+
+          {activeTab === "hidden" && (
+            <HiddenPearlsTab
+              projectBrief={projectBrief}
+              pearls={activeProject.pearls}
+              recommendations={activeProject.recommendations}
+              selectedHiddenId={
+                focusTarget?.kind === "hidden" ? focusTarget.id : null
+              }
+              onRecommendationsLoaded={(bundle) =>
+                setProjectRecommendations(activeProject.id, bundle)
+              }
+              onFocusHiddenPearl={handleFocusHidden}
+              onSaveAsPearl={handleSaveHidden}
+              onAiModeDetected={setAiMode}
+            />
+          )}
+        </div>
+      </aside>
+
+      {/* Right Interactive Map + Hovering Smart Travel Agent */}
+      <main className="relative flex-1 bg-lilac-100">
+        <MapCanvas
+          projectId={activeProject.id}
+          destination={activeProject.destination}
+          activeTab={activeTab}
+          hotel={activeProject.hotel || null}
+          pearls={activeProject.pearls}
+          itinerary={activeProject.itinerary}
+          timelyEvents={activeProject.timelyEvents?.events || []}
+          hiddenPearls={activeProject.recommendations?.hiddenPearls || []}
+          selectedDay={selectedDay}
+          onSelectDay={setSelectedDay}
+          focusTarget={focusTarget}
+          onSelectPearl={handleSelectPearl}
+          onSaveHiddenPearl={handleSaveHidden}
+          onSaveTimelyEvent={handleSaveEvent}
+        />
+
+        {/* Hovering Smart Travel Agent docked on the right side of the map */}
+        <HoveringTravelAgent
+          projectBrief={projectBrief}
+          pearls={activeProject.pearls}
+          onAddPearl={(pearl) => addPearlToProject(activeProject.id, pearl)}
+          onSelectPearl={handleSelectPearl}
+          onSetHotel={handleSetHotelFromAgent}
+          onAiModeDetected={setAiMode}
+        />
+
+        {/* Soft Confirmation Toast */}
+        {toast && (
+          <div className="pointer-events-none absolute bottom-6 left-1/2 z-[600] -translate-x-1/2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-lilac-300 bg-plum px-4 py-2 text-xs font-medium text-white shadow-soft-hover">
+              <CheckCircle2 className="h-4 w-4 text-lilac-200" />
+              {toast}
+            </div>
+          </div>
+        )}
+      </main>
+
+      <ProjectFormModal
+        open={editModalOpen}
+        mode="edit"
+        initialProject={activeProject}
+        onClose={() => setEditModalOpen(false)}
+        onSubmit={handleUpdateBrief}
+      />
+
+      <WorkspaceSyncModal
+        open={syncModalOpen}
+        projects={projects}
+        activeProject={activeProject}
+        onClose={() => setSyncModalOpen(false)}
+        onImportProjects={(incoming) => {
+          importProjects(incoming);
+          showToast(`Imported ${incoming.length} travel folder(s)`);
+        }}
+      />
+
+      <ExportTripModal
+        open={exportModalOpen}
+        project={activeProject}
+        onClose={() => setExportModalOpen(false)}
+      />
+    </div>
+  );
+}
