@@ -9,7 +9,6 @@ import {
   LogIn,
   MapPin,
   Route,
-  Sparkles,
   User,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
@@ -74,10 +73,9 @@ export function LaunchIntroPage({
 
       {/* Editorial Centerpiece */}
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-6 py-8 text-center sm:px-10 sm:py-12">
-        <div className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-paper-cream/90 px-3.5 py-1.5 text-xs font-semibold text-plum-700 shadow-soft-sm backdrop-blur-sm">
-          <Sparkles className="h-3.5 w-3.5 text-lavender" />
-          <span>The last travel planning app you&apos;ll ever need</span>
-        </div>
+        <p className="mb-3 text-sm font-medium tracking-wide text-plum-600">
+          The last travel planning app you&apos;ll ever need
+        </p>
 
         <h1 className="max-w-3xl font-display text-5xl font-normal leading-[1.04] tracking-tight text-plum sm:text-7xl">
           Meet <span className="lowercase">perla</span>,{" "}

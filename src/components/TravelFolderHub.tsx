@@ -342,10 +342,9 @@ export function TravelFolderHub() {
           />
 
           <div className="max-w-2xl">
-            <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-pearl-mist px-3 py-1 text-xs font-semibold text-plum-700">
-              <Sparkles className="h-3.5 w-3.5 text-lavender" />
-              <span>The last travel planning app you&apos;ll ever need</span>
-            </div>
+            <p className="mb-2 text-xs font-medium tracking-wide text-plum-600 sm:text-sm">
+              The last travel planning app you&apos;ll ever need
+            </p>
             <h1 className="font-display text-4xl font-normal leading-[1.08] tracking-tight text-plum sm:text-5xl">
               Meet <span className="lowercase">perla</span>, your{" "}
               <span className="bg-gradient-to-r from-[#7251FF] via-[#B452EB] to-[#F06EA6] bg-clip-text font-pearl italic text-transparent">
