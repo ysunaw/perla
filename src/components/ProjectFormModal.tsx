@@ -351,6 +351,7 @@ export function ProjectFormModal({
 
   return (
     <div
+      data-perla-theme={accent}
       className="fixed inset-0 z-[1000] flex items-center justify-center bg-plum/30 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"

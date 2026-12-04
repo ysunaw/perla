@@ -21,18 +21,18 @@ const config: Config = {
           line: "#EAE1F4",
         },
         lilac: {
-          DEFAULT: "#F5F0FF",
-          50: "#FDFBF7",
-          100: "#F4EEFF",
-          200: "#E6DAFA",
-          300: "#D2BEF7",
-          400: "#B798F2",
+          DEFAULT: "rgb(var(--perla-soft) / <alpha-value>)",
+          50: "rgb(var(--perla-soft-50) / <alpha-value>)",
+          100: "rgb(var(--perla-soft-100) / <alpha-value>)",
+          200: "rgb(var(--perla-soft-200) / <alpha-value>)",
+          300: "rgb(var(--perla-soft-300) / <alpha-value>)",
+          400: "rgb(var(--perla-soft-400) / <alpha-value>)",
         },
         lavender: {
-          DEFAULT: "#7251FF",
-          500: "#8567FF",
-          600: "#7251FF",
-          700: "#5C3CE6",
+          DEFAULT: "rgb(var(--perla-accent) / <alpha-value>)",
+          500: "rgb(var(--perla-accent-500) / <alpha-value>)",
+          600: "rgb(var(--perla-accent) / <alpha-value>)",
+          700: "rgb(var(--perla-accent-700) / <alpha-value>)",
         },
         rose: {
           soft: "#FFD9EA",
@@ -66,12 +66,9 @@ const config: Config = {
         mono: ["'DM Mono'", "ui-monospace", "monospace"],
       },
       backgroundImage: {
-        "pearl-mist":
-          "linear-gradient(135deg, #FFDDF0 0%, #E3D1FF 48%, #CBEBFF 100%)",
-        "pearl-blush":
-          "linear-gradient(135deg, #FFE4D4 0%, #FFD9EE 52%, #E5D6FF 100%)",
-        "iris-grad":
-          "linear-gradient(135deg, #7251FF 0%, #A965F7 55%, #F06EA6 100%)",
+        "pearl-mist": "var(--perla-mist)",
+        "pearl-blush": "var(--perla-blush)",
+        "iris-grad": "var(--perla-grad)",
         "soft-mesh":
           "radial-gradient(at 12% 10%, rgba(139, 107, 255, 0.14) 0px, transparent 48%), radial-gradient(at 88% 8%, rgba(240, 110, 166, 0.14) 0px, transparent 46%), radial-gradient(at 82% 88%, rgba(71, 178, 234, 0.13) 0px, transparent 48%), radial-gradient(at 10% 86%, rgba(140, 207, 98, 0.13) 0px, transparent 44%)",
       },

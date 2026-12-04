@@ -60,6 +60,7 @@ import {
   ItineraryStop,
   Pearl,
   PROJECT_ACCENTS,
+  ProjectAccent,
   TimelyEvent,
 } from "@/types/perla";
 
@@ -448,7 +449,10 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
   };
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-paper lg:flex-row">
+    <div
+      data-perla-theme={activeProject.accent}
+      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-paper lg:flex-row"
+    >
       {/* Left Control Panel (full-height mobile Plan view, fixed left rail on desktop) */}
       <aside
         className={`${
@@ -490,10 +494,10 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             <button
               type="button"
               onClick={() => setExportModalOpen(true)}
-              title="Export to Google Maps, Notion Markdown, or PDF"
+              title="Export to Google Maps, Markdown, or PDF"
               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 sm:px-2.5"
             >
-              <Download className="h-3 w-3 text-rose-accent" />
+              <Download className="h-3 w-3 text-lavender" />
               <span className="hidden sm:inline">Export</span>
             </button>
 
@@ -541,7 +545,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
                   ? "Connected to Google Gemini API (gemini-4-hydrogen) — click to manage"
                   : "Connect your Google Gemini API key for live AI"
               }
-              className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] transition sm:inline-flex ${
+              className={`hidden shrink-0 whitespace-nowrap items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] transition sm:inline-flex ${
                 aiMode === "gemini"
                   ? "border-lavender/30 bg-pearl-mist text-plum hover:brightness-95"
                   : "border-lilac-200 bg-white text-plum-600 hover:border-lavender hover:text-plum"
@@ -555,7 +559,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               ) : (
                 <>
                   <Info className="h-2.5 w-2.5 text-lavender" />
-                  <span>connect ai</span>
+                  <span>AI</span>
                 </>
               )}
             </button>
@@ -608,6 +612,43 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
                       }`}
                     />
                   </button>
+
+                  {/* Quick Folder Color Theme Dots */}
+                  <div
+                    role="group"
+                    aria-label="Folder color theme"
+                    className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50/80 px-2 py-1"
+                  >
+                    {(Object.keys(PROJECT_ACCENTS) as ProjectAccent[]).map(
+                      (key) => {
+                        const swatch = PROJECT_ACCENTS[key];
+                        const isSelected = activeProject.accent === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              if (activeProject.accent === key) return;
+                              updateProjectBrief(activeProject.id, {
+                                accent: key,
+                              });
+                              showToast(`Color theme: ${swatch.label}`);
+                            }}
+                            title={`Switch folder color to ${swatch.label}`}
+                            aria-label={`Switch folder color to ${swatch.label}`}
+                            aria-pressed={isSelected}
+                            className={`h-3.5 w-3.5 rounded-full transition-transform ${
+                              swatch.bg
+                            } ${
+                              isSelected
+                                ? "scale-110 ring-2 ring-plum/50 ring-offset-1 ring-offset-white"
+                                : "opacity-75 hover:scale-110 hover:opacity-100"
+                            }`}
+                          />
+                        );
+                      }
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -782,13 +823,13 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               onClick={() => setActiveTab("itinerary")}
               className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold transition ${
                 activeTab === "itinerary"
-                  ? "bg-rose-accent text-white shadow-soft-sm"
+                  ? "bg-lavender text-white shadow-soft-sm"
                   : "text-plum-600 hover:bg-lilac-50 hover:text-plum"
               }`}
             >
               <Route
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  activeTab === "itinerary" ? "text-white" : "text-rose-accent"
+                  activeTab === "itinerary" ? "text-white" : "text-lavender"
                 }`}
               />
               <span>Itinerary</span>
@@ -936,6 +977,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             selectedDay={selectedDay}
             onSelectDay={setSelectedDay}
             focusTarget={focusTarget}
+            accentHex={accentStyle.hex}
             onSelectPearl={handleSelectPearl}
             onSaveHiddenPearl={handleSaveHidden}
             onSaveTimelyEvent={handleSaveEvent}
@@ -985,7 +1027,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             }}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[10px] font-semibold transition ${
               mobileView === "plan" && activeTab === "itinerary"
-                ? "bg-rose-accent text-white shadow-soft-sm"
+                ? "bg-lavender text-white shadow-soft-sm"
                 : "text-plum-600"
             }`}
           >

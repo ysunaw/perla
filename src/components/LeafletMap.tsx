@@ -49,6 +49,7 @@ export interface MapFocusTarget {
 export interface LeafletMapProps {
   projectId: string;
   destination: string;
+  accentHex?: string;
   activeTab: ActiveTab;
   hotel?: HotelStay | null;
   pearls: Pearl[];
@@ -78,12 +79,16 @@ function getDestinationFallbackCenter(destination: string): [number, number] {
 /**
  * Jewel-toned abstracted oyster shell medallion marker for saved Pearls.
  */
-function createPearlIcon(isSelected: boolean): L.DivIcon {
+function createPearlIcon(
+  isSelected: boolean,
+  accentHex = "#7251FF"
+): L.DivIcon {
   const size = isSelected ? 46 : 38;
   const ringBg = isSelected
-    ? "linear-gradient(135deg,#FFCCE6,#DFCAFF)"
+    ? `linear-gradient(135deg,#FFFDF9,${accentHex}38)`
     : "#FFFFFF";
-  const gradId = isSelected ? "pm-s" : "pm-n";
+  const safeId = accentHex.replace(/[^a-z0-9]/gi, "");
+  const gradId = `pm-${isSelected ? "s" : "n"}-${safeId}`;
 
   const html = `
     <div style="
@@ -92,10 +97,10 @@ function createPearlIcon(isSelected: boolean): L.DivIcon {
       height:${size}px;
       border-radius:9999px;
       background:${ringBg};
-      border:${isSelected ? "2px solid #6D4AFF" : "1.5px solid #B89BF8"};
+      border:${isSelected ? `2.5px solid ${accentHex}` : `1.5px solid ${accentHex}99`};
       box-shadow:${
         isSelected
-          ? "0 0 0 5px rgba(109,74,255,0.24), 0 10px 20px -4px rgba(36,17,59,0.28)"
+          ? `0 0 0 5px ${accentHex}35, 0 10px 20px -4px rgba(36,17,59,0.28)`
           : "0 6px 16px -4px rgba(36,17,59,0.26)"
       };
       display:flex;
@@ -105,14 +110,14 @@ function createPearlIcon(isSelected: boolean): L.DivIcon {
       <svg width="${Math.round(size * 0.74)}" height="${Math.round(size * 0.74)}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="${gradId}" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="${isSelected ? "#E45A9D" : "#7652FF"}"/>
-            <stop offset="100%" stop-color="${isSelected ? "#7652FF" : "#F272B4"}"/>
+            <stop offset="0%" stop-color="${accentHex}"/>
+            <stop offset="100%" stop-color="${accentHex}" stop-opacity="0.72"/>
           </linearGradient>
         </defs>
         <path d="M32 56C25.5 56 21.8 52.8 18.8 47.4C14.2 44.5 9.2 38.6 8.6 30.8C8 22.8 12.6 16.4 18.4 13.8C21.8 9.2 26.8 7.5 32 7.5C37.2 7.5 42.2 9.2 45.6 13.8C51.4 16.4 56 22.8 55.4 30.8C54.8 38.6 49.8 44.5 45.2 47.4C42.2 52.8 38.5 56 32 56Z" fill="url(#${gradId})" stroke="#24113B" stroke-width="2.4" stroke-linejoin="round"/>
         <path d="M32 50C25 50 17 42.2 16.5 32.2C16 23.8 22.8 16.8 32 16.8C41.2 16.8 48 23.8 47.5 32.2C47 42.2 39 50 32 50Z" fill="#FFFFFF" fill-opacity="0.82"/>
         <circle cx="32" cy="36.2" r="8" fill="#FFFFFF" stroke="#24113B" stroke-width="2"/>
-        <circle cx="29.3" cy="33.6" r="2.2" fill="#FFD6EA"/>
+        <circle cx="29.3" cy="33.6" r="2.2" fill="${accentHex}" fill-opacity="0.45"/>
       </svg>
     </div>
   `;
@@ -371,6 +376,7 @@ function FitAllButton({
 export default function LeafletMap({
   projectId,
   destination,
+  accentHex = "#7251FF",
   activeTab,
   hotel,
   pearls,
@@ -560,9 +566,9 @@ export default function LeafletMap({
               focusTarget?.kind === "pearl" && focusTarget.id === pearl.id;
             return (
               <Marker
-                key={pearl.id}
+                key={`${pearl.id}-${accentHex}`}
                 position={[pearl.lat, pearl.lng]}
-                icon={createPearlIcon(isSelected)}
+                icon={createPearlIcon(isSelected, accentHex)}
                 ref={(el) => {
                   markerRefs.current[`pearl:${pearl.id}`] = el;
                 }}

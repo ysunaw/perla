@@ -37,9 +37,9 @@ export function PerlaLogo({ className = "", size = 38 }: PerlaLogoProps) {
           y2="56"
           gradientUnits="userSpaceOnUse"
         >
-          <stop offset="0%" stopColor="#7652FF" />
-          <stop offset="52%" stopColor="#B06BF7" />
-          <stop offset="100%" stopColor="#F272B4" />
+          <stop offset="0%" style={{ stopColor: "var(--perla-logo-a, #7652FF)" }} />
+          <stop offset="52%" style={{ stopColor: "var(--perla-logo-b, #B06BF7)" }} />
+          <stop offset="100%" style={{ stopColor: "var(--perla-logo-c, #F272B4)" }} />
         </linearGradient>
         <linearGradient
           id={nacreId}

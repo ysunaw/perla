@@ -420,7 +420,7 @@ export function ItineraryTab({
       <div className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft">
         <div className="mb-3 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-plum">
-            <Route className="h-3.5 w-3.5 text-rose-accent" />
+            <Route className="h-3.5 w-3.5 text-lavender" />
             Route Weaver
           </span>
           <span className="rounded-full bg-lilac-100 px-2.5 py-0.5 font-mono text-[10px] text-plum-700">
@@ -469,7 +469,7 @@ export function ItineraryTab({
                   onClick={() => setPace(item.value)}
                   className={`flex flex-col items-start rounded-2xl border px-2.5 py-2 text-left transition ${
                     active
-                      ? "border-rose-accent/50 bg-rose-soft/70 text-plum shadow-soft-sm"
+                      ? "border-lavender bg-lilac-100 text-plum shadow-soft-sm"
                       : "border-lilac-200 bg-lilac-50/70 text-plum-700 hover:border-lilac-300"
                   }`}
                 >
@@ -1110,7 +1110,7 @@ export function ItineraryTab({
                               {stop.name}
                             </p>
                             <p className="mt-0.5 flex items-center gap-1 text-[11px] text-plum-600">
-                              <MapPin className="h-3 w-3 shrink-0 text-rose-accent" />
+                              <MapPin className="h-3 w-3 shrink-0 text-lavender" />
                               {stop.neighborhood} · {stop.category}
                             </p>
                             <p className="mt-1.5 text-xs leading-relaxed text-plum-700">

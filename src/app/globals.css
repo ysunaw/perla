@@ -3,6 +3,102 @@
 @tailwind utilities;
 
 @layer base {
+  :root,
+  [data-perla-theme="violet"] {
+    --perla-accent: 114 81 255;
+    --perla-accent-500: 133 103 255;
+    --perla-accent-700: 92 60 230;
+    --perla-soft: 245 240 255;
+    --perla-soft-50: 253 251 247;
+    --perla-soft-100: 244 238 255;
+    --perla-soft-200: 230 218 250;
+    --perla-soft-300: 210 190 247;
+    --perla-soft-400: 183 152 242;
+    --perla-grad: linear-gradient(135deg, #7251ff 0%, #a965f7 55%, #f06ea6 100%);
+    --perla-mist: linear-gradient(135deg, #ffddf0 0%, #e3d1ff 48%, #cbebff 100%);
+    --perla-blush: linear-gradient(135deg, #ffe4d4 0%, #ffd9ee 52%, #e5d6ff 100%);
+    --perla-washi: linear-gradient(90deg, rgba(176, 140, 255, 0.42), rgba(240, 110, 166, 0.34), rgba(176, 140, 255, 0.42));
+    --perla-logo-a: #7652ff;
+    --perla-logo-b: #b06bf7;
+    --perla-logo-c: #f272b4;
+  }
+
+  [data-perla-theme="magenta"] {
+    --perla-accent: 226 78 143;
+    --perla-accent-500: 240 110 166;
+    --perla-accent-700: 189 48 111;
+    --perla-soft: 255 242 248;
+    --perla-soft-50: 254 251 250;
+    --perla-soft-100: 255 235 244;
+    --perla-soft-200: 250 214 231;
+    --perla-soft-300: 245 184 213;
+    --perla-soft-400: 238 142 187;
+    --perla-grad: linear-gradient(135deg, #e24e8f 0%, #f06ea6 55%, #ff96b8 100%);
+    --perla-mist: linear-gradient(135deg, #ffe4f0 0%, #ffd6e8 52%, #fff0e3 100%);
+    --perla-blush: linear-gradient(135deg, #ffe4ef 0%, #ffd2e6 52%, #ffece2 100%);
+    --perla-washi: linear-gradient(90deg, rgba(240, 110, 166, 0.42), rgba(255, 182, 211, 0.48), rgba(240, 110, 166, 0.42));
+    --perla-logo-a: #e24e8f;
+    --perla-logo-b: #f379ae;
+    --perla-logo-c: #ffaac7;
+  }
+
+  [data-perla-theme="lime"] {
+    --perla-accent: 88 158 62;
+    --perla-accent-500: 113 182 82;
+    --perla-accent-700: 61 122 41;
+    --perla-soft: 243 250 236;
+    --perla-soft-50: 252 253 248;
+    --perla-soft-100: 235 247 222;
+    --perla-soft-200: 210 235 186;
+    --perla-soft-300: 179 218 146;
+    --perla-soft-400: 143 196 104;
+    --perla-grad: linear-gradient(135deg, #529839 0%, #74ba55 55%, #9ad474 100%);
+    --perla-mist: linear-gradient(135deg, #e7f7d4 0%, #d9f2c2 50%, #fff5d4 100%);
+    --perla-blush: linear-gradient(135deg, #e9f8d5 0%, #fff3c9 52%, #ddf3c7 100%);
+    --perla-washi: linear-gradient(90deg, rgba(116, 186, 85, 0.42), rgba(255, 241, 184, 0.52), rgba(116, 186, 85, 0.42));
+    --perla-logo-a: #549b3b;
+    --perla-logo-b: #7ec45c;
+    --perla-logo-c: #b6e68a;
+  }
+
+  [data-perla-theme="tangerine"] {
+    --perla-accent: 232 104 58;
+    --perla-accent-500: 249 126 88;
+    --perla-accent-700: 196 76 36;
+    --perla-soft: 255 244 238;
+    --perla-soft-50: 254 251 247;
+    --perla-soft-100: 255 237 227;
+    --perla-soft-200: 252 218 199;
+    --perla-soft-300: 249 191 162;
+    --perla-soft-400: 244 155 114;
+    --perla-grad: linear-gradient(135deg, #e8683a 0%, #fb8458 55%, #ffa870 100%);
+    --perla-mist: linear-gradient(135deg, #ffe4d4 0%, #ffecd4 52%, #ffdceb 100%);
+    --perla-blush: linear-gradient(135deg, #ffe2d1 0%, #fff0d4 52%, #ffdbe8 100%);
+    --perla-washi: linear-gradient(90deg, rgba(251, 132, 88, 0.42), rgba(255, 224, 178, 0.5), rgba(251, 132, 88, 0.42));
+    --perla-logo-a: #e8683a;
+    --perla-logo-b: #fb8b60;
+    --perla-logo-c: #ffb982;
+  }
+
+  [data-perla-theme="cyan"] {
+    --perla-accent: 40 148 206;
+    --perla-accent-500: 71 178 234;
+    --perla-accent-700: 25 117 169;
+    --perla-soft: 238 248 255;
+    --perla-soft-50: 249 252 254;
+    --perla-soft-100: 228 244 254;
+    --perla-soft-200: 198 230 250;
+    --perla-soft-300: 158 212 246;
+    --perla-soft-400: 113 192 238;
+    --perla-grad: linear-gradient(135deg, #2894ce 0%, #47b2ea 55%, #78cef8 100%);
+    --perla-mist: linear-gradient(135deg, #d2eeff 0%, #def3ff 52%, #e8e0ff 100%);
+    --perla-blush: linear-gradient(135deg, #d8f1ff 0%, #e5ecff 52%, #dff6ff 100%);
+    --perla-washi: linear-gradient(90deg, rgba(71, 178, 234, 0.4), rgba(182, 226, 252, 0.5), rgba(71, 178, 234, 0.4));
+    --perla-logo-a: #2894ce;
+    --perla-logo-b: #4fb9ef;
+    --perla-logo-c: #8ad9fc;
+  }
+
   html,
   body {
     background-color: #fdfbf7;
@@ -12,10 +108,10 @@
   }
 }
 
-/* Subtle Hobonichi-style dot-grid notebook paper */
+/* Subtle Hobonichi-style dot-grid notebook paper (adapts to folder Color Theme) */
 .perla-dotgrid {
   background-image: radial-gradient(
-    rgba(114, 81, 255, 0.14) 1px,
+    rgb(var(--perla-accent) / 0.15) 1px,
     transparent 1px
   );
   background-size: 20px 20px;
@@ -24,19 +120,14 @@
 /* Cute postage-stamp scalloped perforated frame around city icons */
 .perla-stamp {
   background-color: #fffdf9;
-  border: 1.5px dashed rgba(114, 81, 255, 0.38);
+  border: 1.5px dashed rgb(var(--perla-accent) / 0.38);
   box-shadow: 0 3px 10px -3px rgba(38, 22, 62, 0.18),
     inset 0 0 0 2.5px #ffffff;
 }
 
-/* Translucent pastel washi-tape strip */
+/* Translucent pastel washi-tape strip (adapts to folder Color Theme) */
 .perla-washi-lilac {
-  background: linear-gradient(
-    90deg,
-    rgba(176, 140, 255, 0.42),
-    rgba(240, 110, 166, 0.34),
-    rgba(176, 140, 255, 0.42)
-  );
+  background: var(--perla-washi);
   backdrop-filter: blur(2px);
 }
 
@@ -71,16 +162,16 @@
     linear-gradient(
       90deg,
       transparent 34px,
-      rgba(240, 110, 166, 0.28) 34px,
-      rgba(240, 110, 166, 0.28) 35.5px,
+      rgb(var(--perla-accent) / 0.28) 34px,
+      rgb(var(--perla-accent) / 0.28) 35.5px,
       transparent 35.5px
     ),
     repeating-linear-gradient(
       to bottom,
       transparent 0px,
       transparent 27px,
-      rgba(114, 81, 255, 0.14) 27px,
-      rgba(114, 81, 255, 0.14) 28px
+      rgb(var(--perla-accent) / 0.14) 27px,
+      rgb(var(--perla-accent) / 0.14) 28px
     );
   background-position: 0 0, 0 8px;
 }
@@ -88,8 +179,8 @@
 .perla-paper-grid {
   background-color: #fcf9f1;
   background-image:
-    linear-gradient(to right, rgba(114, 81, 255, 0.1) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(114, 81, 255, 0.1) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--perla-accent) / 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--perla-accent) / 0.11) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -110,11 +201,11 @@
   background: transparent;
 }
 .perla-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(114, 81, 255, 0.22);
+  background-color: rgb(var(--perla-accent) / 0.22);
   border-radius: 9999px;
 }
 .perla-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(114, 81, 255, 0.42);
+  background-color: rgb(var(--perla-accent) / 0.42);
 }
 
 /* Leaflet map refinements — Warm Stationery Journal aesthetic */
@@ -135,7 +226,7 @@
   border-radius: 20px !important;
   box-shadow: 0 14px 36px -10px rgba(38, 22, 62, 0.2),
     0 2px 8px -2px rgba(38, 22, 62, 0.06) !important;
-  border: 1.5px solid #e6dafa !important;
+  border: 1.5px solid rgb(var(--perla-soft-200)) !important;
   padding: 0 !important;
   overflow: hidden;
 }
@@ -152,8 +243,8 @@
 }
 
 .leaflet-popup-close-button {
-  color: #755a9c !important;
-  background: #f4eeff !important;
+  color: rgb(var(--perla-accent-700)) !important;
+  background: rgb(var(--perla-soft-100)) !important;
   top: 10px !important;
   right: 10px !important;
   width: 24px !important;
@@ -168,12 +259,12 @@
 }
 
 .leaflet-popup-close-button:hover {
-  background-color: #e6dafa !important;
+  background-color: rgb(var(--perla-soft-200)) !important;
   color: #26163e !important;
 }
 
 .leaflet-control-zoom {
-  border: 1.5px solid #e6dafa !important;
+  border: 1.5px solid rgb(var(--perla-soft-200)) !important;
   border-radius: 14px !important;
   overflow: hidden;
   box-shadow: 0 8px 22px -8px rgba(38, 22, 62, 0.16) !important;
@@ -185,12 +276,12 @@
   width: 34px !important;
   height: 34px !important;
   line-height: 34px !important;
-  border-bottom: 1px solid #efe7fa !important;
+  border-bottom: 1px solid rgb(var(--perla-soft-100)) !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background-color: #f4eeff !important;
-  color: #7251ff !important;
+  background-color: rgb(var(--perla-soft-100)) !important;
+  color: rgb(var(--perla-accent)) !important;
 }
 
 .leaflet-control-attribution {
