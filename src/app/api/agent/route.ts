@@ -13,6 +13,9 @@ import {
   geocodePlaceName,
   resolvePastedUrl,
 } from "@/lib/urlResolver";
+import { checkRateLimit, getClientIdentifier } from "@/lib/rateLimit";
+
+export const maxDuration = 60;
 
 const agentResponseSchema: JsonSchemaObject = {
   type: "object",
@@ -42,6 +45,11 @@ const agentResponseSchema: JsonSchemaObject = {
           estimatedDurationMins: { type: "integer" },
           vibeTags: { type: "array", items: { type: "string" } },
           summary: { type: "string" },
+          websiteUrl: {
+            type: "string",
+            description:
+              "Official website URL of the place if verified via Google Search (omit if unavailable)",
+          },
         },
         required: [
           "name",
@@ -75,6 +83,21 @@ const agentResponseSchema: JsonSchemaObject = {
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit({
+      key: `ai:agent:${getClientIdentifier(request)}`,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "perla assistant is catching its breath — please try again in a few seconds." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json().catch(() => null);
     const parsedReq = AgentRequestSchema.safeParse(body);
 

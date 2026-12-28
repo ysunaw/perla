@@ -2,6 +2,7 @@ import {
   FocusTag,
   ItineraryPlan,
   Pearl,
+  PearlInsights,
   ProjectBrief,
   RecommendationBundle,
   TimelyEventsBundle,
@@ -10,6 +11,7 @@ import {
 import {
   fallbackBuildItinerary,
   fallbackExtractPearl,
+  fallbackPearlInsights,
   fallbackRecommend,
   fallbackResearchTimelyEvents,
   fallbackTravelAgent,
@@ -19,6 +21,8 @@ import {
   geocodePlaceName,
   parseCoordsFromUrlOrHtml,
   parsePlaceNameFromGoogleUrl,
+  ResolvedPlaceHint,
+  searchPlaces,
 } from "@/lib/urlResolver";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
@@ -261,3 +265,160 @@ export function askTravelAgentApi(params: {
     };
   });
 }
+
+/**
+ * Searches real places & hotels via the perla backend geocoding proxy (`/api/places/search`),
+ * falling back to direct Nominatim lookup on static hosts (GitHub Pages).
+ */
+export async function searchPlacesApi(
+  query: string,
+  cityContext?: string,
+  limit = 5
+): Promise<ResolvedPlaceHint[]> {
+  const clean = query.trim();
+  if (clean.length < 2) return [];
+
+  try {
+    const qs = new URLSearchParams({
+      q: clean,
+      limit: String(limit),
+    });
+    if (cityContext?.trim()) qs.set("city", cityContext.trim());
+
+    const res = await fetch(`${API_BASE}/api/places/search?${qs.toString()}`);
+    const ct = res.headers.get("content-type") || "";
+    if (res.ok && ct.includes("application/json")) {
+      const data = (await res.json()) as { results?: ResolvedPlaceHint[] };
+      if (Array.isArray(data.results)) return data.results;
+    }
+  } catch {
+    // Static host fallback below
+  }
+
+  return searchPlaces(clean, cityContext, limit);
+}
+
+export interface BackendHealthStatus {
+  ok: boolean;
+  ai: {
+    configured: boolean;
+    model: string;
+  };
+  database: {
+    backend: "supabase" | "server-db" | "browser-vault";
+    writable: boolean;
+    sharedTripsCount: number;
+  };
+}
+
+export async function getBackendHealthApi(): Promise<BackendHealthStatus | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/health`);
+    const ct = res.headers.get("content-type") || "";
+    if (res.ok && ct.includes("application/json")) {
+      return (await res.json()) as BackendHealthStatus;
+    }
+  } catch {
+    // Static host
+  }
+  return null;
+}
+
+export function getPearlInsightsApi(params: {
+  pearl: Pearl;
+  existingPearls: Pearl[];
+  projectBrief?: ProjectBrief;
+}) {
+  return postJsonOrFallback<{ insights: PearlInsights }>(
+    "/api/pearl-insights",
+    params,
+    () => {
+      const demo = fallbackPearlInsights(
+        params.pearl,
+        params.existingPearls,
+        params.projectBrief
+      );
+      return {
+        insights: {
+          ...demo,
+          generatedAt: new Date().toISOString(),
+          aiMode: "demo",
+        },
+      };
+    }
+  );
+}
+
+export function getDirectionsApi(params: {
+  origin: { lat: number; lng: number; name?: string };
+  destination: { lat: number; lng: number; name?: string };
+  mode: import("@/types/perla").TravelMode;
+  city?: string;
+}) {
+  return postJsonOrFallback<{
+    route: import("@/lib/transitGuide").DirectionsRouteResult;
+  }>("/api/directions", params, async () => {
+    const { estimateLegTravel, findNearestStation } = await import(
+      "@/lib/transitGuide"
+    );
+    const est = estimateLegTravel(
+      params.origin,
+      params.destination,
+      params.mode,
+      params.city || ""
+    );
+
+    if (params.mode === "subway") {
+      const origSt = findNearestStation(
+        params.origin.lat,
+        params.origin.lng,
+        params.city || ""
+      );
+      const destSt = findNearestStation(
+        params.destination.lat,
+        params.destination.lng,
+        params.city || ""
+      );
+      if (origSt && destSt && origSt.station.name !== destSt.station.name) {
+        return {
+          route: {
+            mode: "subway",
+            durationMins: est.durationMins,
+            distanceKm: est.distanceKm,
+            summary: est.summary,
+            polyline: [
+              [params.origin.lat, params.origin.lng],
+              [origSt.station.lat, origSt.station.lng],
+              [destSt.station.lat, destSt.station.lng],
+              [params.destination.lat, params.destination.lng],
+            ],
+            provider: "transit-corridor",
+            originStation: origSt.station,
+            destinationStation: destSt.station,
+            transitLine: origSt.station.line,
+            transitLineColor: origSt.station.lineColor,
+            walkToStationMins: origSt.walkMins,
+            walkFromStationMins: destSt.walkMins,
+          },
+        };
+      }
+    }
+
+    return {
+      route: {
+        mode: params.mode,
+        durationMins: est.durationMins,
+        distanceKm: est.distanceKm,
+        summary: est.summary,
+        polyline: [
+          [params.origin.lat, params.origin.lng],
+          [params.destination.lat, params.destination.lng],
+        ],
+        provider: "estimate",
+      },
+    };
+  });
+}
+
+
+

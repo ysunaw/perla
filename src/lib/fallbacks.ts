@@ -9,6 +9,11 @@ import {
   TravelVibeProfile,
   TripPace,
 } from "@/types/perla";
+import {
+  estimateLegTravel,
+  findNearestStation,
+  getDestinationTransitProfile,
+} from "@/lib/transitGuide";
 
 export interface FallbackBrief {
   name?: string;
@@ -138,13 +143,14 @@ const KNOWN_SPOTS: KnownSpot[] = [
 ];
 
 const CITY_ANCHORS: { keywords: string[]; lat: number; lng: number; label: string }[] = [
-  { keywords: ["tokyo", "shibuya", "shinjuku", "japan"], lat: 35.6762, lng: 139.725, label: "Central Tokyo" },
+  { keywords: ["kyoto", "gion", "arashiyama", "higashiyama"], lat: 35.0116, lng: 135.7681, label: "Kyoto" },
+  { keywords: ["osaka", "namba", "dotonbori", "umeda"], lat: 34.6937, lng: 135.5023, label: "Osaka" },
+  { keywords: ["tokyo", "shibuya", "shinjuku", "omotesando", "japan"], lat: 35.6762, lng: 139.725, label: "Central Tokyo" },
   { keywords: ["seoul", "seongsu", "euljiro", "korea"], lat: 37.5519, lng: 127.019, label: "Central Seoul" },
   { keywords: ["lisbon", "lisboa", "alfama", "portugal"], lat: 38.7139, lng: -9.146, label: "Central Lisbon" },
   { keywords: ["paris", "marais", "france"], lat: 48.8566, lng: 2.3522, label: "Le Marais, Paris" },
   { keywords: ["mexico", "cdmx", "roma norte", "condesa"], lat: 19.4194, lng: -99.162, label: "Roma Norte, CDMX" },
   { keywords: ["new york", "nyc", "brooklyn", "manhattan"], lat: 40.7216, lng: -73.995, label: "Lower East Side, NYC" },
-  { keywords: ["kyoto"], lat: 35.0116, lng: 135.7681, label: "Nakagyo, Kyoto" },
   { keywords: ["london", "shoreditch", "soho"], lat: 51.5245, lng: -0.078, label: "Shoreditch, London" },
 ];
 
@@ -294,15 +300,61 @@ export function fallbackBuildItinerary(
   brief?: FallbackBrief
 ): { tripTitle: string; days: ItineraryDay[] } {
   const effectiveDays = Math.min(durationDays, Math.max(1, pearls.length));
+  const destHint = brief?.destination || brief?.name || "";
+  const transitProfile = getDestinationTransitProfile(destHint, pearls);
+  const primaryMode = transitProfile.recommendedMode;
 
-  const avgLat = pearls.reduce((s, p) => s + p.lat, 0) / pearls.length;
-  const avgLng = pearls.reduce((s, p) => s + p.lng, 0) / pearls.length;
+  // Cluster by real transit/station corridor & travel time rather than raw polar angle
+  const remaining = [...pearls];
+  const sortedByGeo: Pearl[] = [];
+  if (remaining.length > 0) {
+    // Start nearest to hotel base if provided, otherwise westernmost / central anchor
+    let startIdx = 0;
+    if (brief?.hotel) {
+      let bestHotelCost = Infinity;
+      remaining.forEach((p, i) => {
+        const leg = estimateLegTravel(brief.hotel!, p, primaryMode, destHint);
+        if (leg.durationMins < bestHotelCost) {
+          bestHotelCost = leg.durationMins;
+          startIdx = i;
+        }
+      });
+    } else {
+      remaining.sort((a, b) => a.lng - b.lng);
+      startIdx = 0;
+    }
 
-  const sortedByGeo = [...pearls].sort((a, b) => {
-    const angleA = Math.atan2(a.lat - avgLat, a.lng - avgLng);
-    const angleB = Math.atan2(b.lat - avgLat, b.lng - avgLng);
-    return angleA - angleB;
-  });
+    sortedByGeo.push(remaining.splice(startIdx, 1)[0]);
+
+    while (remaining.length > 0) {
+      const current = sortedByGeo[sortedByGeo.length - 1];
+      let bestIdx = 0;
+      let bestScore = Infinity;
+
+      for (let i = 0; i < remaining.length; i++) {
+        const candidate = remaining[i];
+        const leg = estimateLegTravel(current, candidate, primaryMode, destHint);
+        // Strongly reward spots sharing the same neighborhood or direct subway corridor
+        let score = leg.durationMins;
+        if (
+          current.neighborhood &&
+          candidate.neighborhood &&
+          current.neighborhood.toLowerCase() === candidate.neighborhood.toLowerCase()
+        ) {
+          score -= 5;
+        }
+        if (leg.sameCorridor) {
+          score -= 4;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+
+      sortedByGeo.push(remaining.splice(bestIdx, 1)[0]);
+    }
+  }
 
   const maxPerDay = pace === "Relaxed" ? 4 : pace === "Balanced" ? 6 : 10;
   const buckets: Pearl[][] = Array.from({ length: effectiveDays }, () => []);
@@ -446,21 +498,27 @@ export function fallbackBuildItinerary(
 
       const stops = ordered.map((pearl, stopIdx) => {
         const dwell = Math.max(30, pearl.estimatedDurationMins || 60);
+        const nearSt =
+          primaryMode === "subway"
+            ? findNearestStation(pearl.lat, pearl.lng, destHint)
+            : null;
 
-        let transitNote = "Start fresh right in this neighborhood.";
+        let transitNote = nearSt
+          ? `Start near ${nearSt.station.name} (${nearSt.walkMins} min walk).`
+          : `Start fresh right in ${pearl.neighborhood || "this neighborhood"}.`;
+
         if (stopIdx === 0 && brief?.hotel) {
-          const distFromHotel = haversineKm(brief.hotel, pearl);
-          transitNote =
-            distFromHotel < 1.2
-              ? `~${Math.max(4, Math.round(distFromHotel * 13))} min walk from your hotel (${brief.hotel.name})`
-              : `~${Math.max(10, Math.round(distFromHotel * 4 + 6))} min from ${brief.hotel.name} (${distFromHotel.toFixed(1)} km)`;
+          const leg = estimateLegTravel(
+            brief.hotel,
+            pearl,
+            primaryMode,
+            destHint
+          );
+          transitNote = `${leg.summary} from your hotel (${brief.hotel.name})`;
         } else if (stopIdx > 0) {
-          const dist = haversineKm(ordered[stopIdx - 1], pearl);
-          if (dist < 1.2) {
-            transitNote = `~${Math.max(4, Math.round(dist * 13))} min walk from ${ordered[stopIdx - 1].neighborhood}`;
-          } else {
-            transitNote = `~${Math.max(10, Math.round(dist * 4 + 6))} min transit (${dist.toFixed(1)} km)`;
-          }
+          const prev = ordered[stopIdx - 1];
+          const leg = estimateLegTravel(prev, pearl, primaryMode, destHint);
+          transitNote = `${leg.summary} from ${prev.name}`;
         }
 
         const total = Math.max(1, ordered.length);
@@ -524,7 +582,7 @@ export function fallbackBuildItinerary(
       });
 
       const hotelNote = brief?.hotel
-        ? ` Anchored around ${brief.hotel.name} to keep morning starts & evening returns convenient.`
+        ? ` Anchored around ${brief.hotel.name} for smooth morning starts & returns.`
         : "";
 
       return {
@@ -534,7 +592,7 @@ export function fallbackBuildItinerary(
             ? `${neighborhoods[0]} Deep Dive`
             : `${neighborhoods[0]} → ${neighborhoods[neighborhoods.length - 1]}`,
         areaFocus: neighborhoods.join(" · "),
-        rationale: `Clustered ${ordered.length} nearby Pearl${ordered.length > 1 ? "s" : ""} for a ${pace.toLowerCase()} flow${focusTags.length ? ` tuned to ${focusTags.slice(0, 2).join(" & ")}` : ""}.${hotelNote}`,
+        rationale: `Grouped ${ordered.length} Pearl${ordered.length > 1 ? "s" : ""} by ${transitProfile.modeLabel.toLowerCase()} reachability for a ${pace.toLowerCase()} flow${focusTags.length ? ` tuned to ${focusTags.slice(0, 2).join(" & ")}` : ""}.${hotelNote}`,
         stops,
       };
     });
@@ -1257,9 +1315,118 @@ export function fallbackTravelAgent(
   }
 
   return {
-    reply: `I'm **Perla Assistant** for **${brief?.name || dest}**! Paste any Google Maps link or IG caption to pin it right onto the map, tell me your hotel (e.g. *"Staying at Park Hyatt Tokyo"*), or ask for spots near your hotel, rainy-day backups, or transit tips.`,
+    reply: `I'm **perla assistant** for **${brief?.name || dest}**! Paste any Google Maps link or IG caption to pin it right onto the map, tell me your hotel (e.g. *"Staying at Park Hyatt Tokyo"*), or ask for spots near your hotel, rainy-day backups, or transit tips.`,
     intent: "answer" as const,
     suggestedPearls: [],
     detectedHotel: null,
   };
 }
+
+export function fallbackPearlInsights(
+  pearl: Pearl,
+  existingPearls: Pearl[],
+  brief?: FallbackBrief
+) {
+  const cat = pearl.category.toLowerCase();
+  const hood = pearl.neighborhood || brief?.destination || "the neighborhood";
+
+  let bestMoment = `Late morning or golden hour in ${hood}`;
+  let insiderTips: string[] = [
+    `Pair ${pearl.name} with a slow 15-minute wander through the side streets of ${hood}.`,
+    `Check opening days right before heading over — smaller independent spots often close one weekday.`,
+    `Save a quick note below for anything you want to order, see, or book ahead.`,
+  ];
+
+  if (cat.includes("coffee") || cat.includes("tea")) {
+    bestMoment = `Early weekday morning right after opening for the calmest counter seat`;
+    insiderTips = [
+      `Ask the barista about seasonal single-origin pour-overs or house specialties not highlighted on the main board.`,
+      `Weekday mornings before 11am are noticeably quieter than weekend afternoons in ${hood}.`,
+      `Ideal anchor to start a walking loop — budget ~${pearl.estimatedDurationMins} minutes to linger.`,
+    ];
+  } else if (cat.includes("dining") || cat.includes("food")) {
+    bestMoment = `Early seating right at opening or a relaxed late lunch to skip the peak queue`;
+    insiderTips = [
+      `Check whether reservations open 1–2 weeks in advance, or arrive 15 minutes before doors open for walk-in counter seats.`,
+      `Keep cash or a tap-enabled transit card handy — some neighborhood counters are still cash-preferred.`,
+      `Leave a little room for dessert or an espresso walk around ${hood} right after.`,
+    ];
+  } else if (cat.includes("nightlife")) {
+    bestMoment = `Early evening (6–8pm) for an intimate seat, or after 10pm for peak late-night energy`;
+    insiderTips = [
+      `Small craft bars in ${hood} often have limited seats — groups of 2–3 are easiest to seat without a wait.`,
+      `Ask the bartender for a house seasonal cocktail or local spirit pairing.`,
+      `Pin your hotel base so you can check the late-night walk or last train home.`,
+    ];
+  } else if (
+    cat.includes("architecture") ||
+    cat.includes("culture") ||
+    cat.includes("art")
+  ) {
+    bestMoment = `Morning natural light right after opening for quiet galleries and clean photos`;
+    insiderTips = [
+      `Look up timed-entry tickets or rotating special exhibitions a few days ahead of your visit.`,
+      `Set aside ~${pearl.estimatedDurationMins} minutes so you aren't rushing through the courtyard or bookshop.`,
+      `Late afternoon light creates dramatic shadows for exterior architecture shots in ${hood}.`,
+    ];
+  } else if (cat.includes("nature") || cat.includes("park")) {
+    bestMoment = `Crisp morning air or the final hour before sunset`;
+    insiderTips = [
+      `Grab a takeaway coffee or pastry nearby in ${hood} before strolling in.`,
+      `Side paths away from the main entrance usually offer the calmest benches and viewpoints.`,
+      `Check seasonal foliage or garden hours — some historic gardens close their gates 30 minutes before dusk.`,
+    ];
+  } else if (cat.includes("shopping") || cat.includes("craft")) {
+    bestMoment = `Early afternoon (1–4pm) when independent studios and galleries are all open`;
+    insiderTips = [
+      `Many indie ateliers and bookshops in ${hood} open around noon rather than early morning.`,
+      `Ask about local makers, limited editions, or tax-free shopping if you're picking up keepsakes.`,
+      `Bring a foldable tote — browsing side alleys near ${pearl.name} almost always turns up extra finds.`,
+    ];
+  }
+
+  const allExisting = [
+    pearl,
+    ...existingPearls.filter((p) => p.id !== pearl.id),
+  ];
+  const rec = fallbackRecommend(allExisting, brief);
+
+  const ranked = rec.hiddenPearls
+    .filter((h) => h.name.toLowerCase() !== pearl.name.toLowerCase())
+    .map((h) => {
+      const km = haversineKm(
+        { lat: pearl.lat, lng: pearl.lng },
+        { lat: h.lat, lng: h.lng }
+      );
+      const distanceNote =
+        km < 1.3
+          ? `~${Math.max(2, Math.round(km * 13))} min walk`
+          : `~${Math.max(8, Math.round(km * 4 + 6))} min (${km.toFixed(1)} km)`;
+      return {
+        km,
+        item: {
+          id: `nearby-${h.id}`,
+          name: h.name,
+          lat: h.lat,
+          lng: h.lng,
+          category: h.category,
+          neighborhood: h.neighborhood,
+          estimatedDurationMins: h.estimatedDurationMins,
+          vibeTags: h.vibeTags,
+          summary: h.summary,
+          whyPairWithThis: h.whyYouWillLoveIt,
+          distanceNote,
+        },
+      };
+    })
+    .sort((a, b) => a.km - b.km)
+    .slice(0, 3)
+    .map((x) => x.item);
+
+  return {
+    bestMoment,
+    insiderTips,
+    nearbyRecommendations: ranked,
+  };
+}
+

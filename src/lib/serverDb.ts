@@ -1,9 +1,11 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import {
   CustomPlace,
   generateShareId,
+  Pearl,
   ProjectCollaborator,
   TravelProject,
   UserAccount,
@@ -11,9 +13,10 @@ import {
 import { SEED_TRAVEL_PROJECTS } from "@/data/seedProjects";
 
 /**
- * Lightweight, zero-dependency persistent server database stored on disk at `data/perla-db.json`.
+ * Lightweight, zero-dependency persistent server database stored on disk at `data/perla-db.json`
+ * (or `PERLA_DATA_DIR`, falling back to OS temp storage on read-only serverless hosts).
  * Stores salted scrypt-hashed user credentials, HttpOnly session tokens, per-user Travel Folders,
- * and per-user Customized Places.
+ * shared collaborative trips, and per-user Customized Places.
  */
 
 interface StoredUser {
@@ -43,8 +46,29 @@ interface PerlaDatabaseFile {
   joinedShareIdsByUser: Record<string, string[]>;
 }
 
-const DB_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DB_DIR, "perla-db.json");
+let cachedDbDir: string | null = null;
+
+function resolveDbDir(): string {
+  if (cachedDbDir) return cachedDbDir;
+  const preferred =
+    process.env.PERLA_DATA_DIR?.trim() || path.join(process.cwd(), "data");
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    fs.accessSync(preferred, fs.constants.W_OK);
+    cachedDbDir = preferred;
+    return preferred;
+  } catch {
+    const fallback = path.join(os.tmpdir(), "perla-data");
+    fs.mkdirSync(fallback, { recursive: true });
+    cachedDbDir = fallback;
+    return fallback;
+  }
+}
+
+function getDbPath(): string {
+  return path.join(resolveDbDir(), "perla-db.json");
+}
+
 export const SESSION_COOKIE_NAME = "perla_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
@@ -62,10 +86,11 @@ function createEmptyDb(): PerlaDatabaseFile {
 
 function readDb(): PerlaDatabaseFile {
   try {
-    if (!fs.existsSync(DB_PATH)) {
+    const dbPath = getDbPath();
+    if (!fs.existsSync(dbPath)) {
       return createEmptyDb();
     }
-    const raw = fs.readFileSync(DB_PATH, "utf8");
+    const raw = fs.readFileSync(dbPath, "utf8");
     const parsed = JSON.parse(raw) as Partial<PerlaDatabaseFile>;
     return {
       version: 1,
@@ -95,10 +120,12 @@ function readDb(): PerlaDatabaseFile {
 }
 
 function writeDb(db: PerlaDatabaseFile): void {
-  fs.mkdirSync(DB_DIR, { recursive: true });
-  const tmpPath = `${DB_PATH}.${process.pid}.tmp`;
+  const dbDir = resolveDbDir();
+  const dbPath = path.join(dbDir, "perla-db.json");
+  const nonce = crypto.randomBytes(4).toString("hex");
+  const tmpPath = `${dbPath}.${process.pid}.${nonce}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), "utf8");
-  fs.renameSync(tmpPath, DB_PATH);
+  fs.renameSync(tmpPath, dbPath);
 }
 
 function hashPassword(password: string, salt: string): string {
@@ -511,3 +538,414 @@ export function updateSharedFolder(params: {
   writeDb(db);
   return { project: updated };
 }
+
+export function leaveSharedFolder(params: {
+  code: string;
+  actor: UserAccount;
+}): { ok: true } | { error: string; status: number } {
+  const db = readDb();
+  const key = normalizeShareCode(params.code);
+  const shared = db.sharedFolders[key];
+  if (!shared) {
+    return { error: "Shared trip not found.", status: 404 };
+  }
+  if (shared.ownerId === params.actor.id) {
+    return {
+      error: "Trip owners cannot leave their own trip — pause sharing or delete the trip instead.",
+      status: 400,
+    };
+  }
+
+  db.joinedShareIdsByUser[params.actor.id] = (
+    db.joinedShareIdsByUser[params.actor.id] || []
+  ).filter((c) => normalizeShareCode(c) !== key);
+
+  const nextCollabs = (shared.collaborators || []).filter(
+    (c) => c.userId !== params.actor.id
+  );
+  db.sharedFolders[key] = {
+    ...shared,
+    collaborators: nextCollabs,
+    version: (shared.version || 1) + 1,
+    updatedAt: new Date().toISOString(),
+  };
+
+  writeDb(db);
+  return { ok: true };
+}
+
+export function updateUserProfile(
+  userId: string,
+  params: {
+    displayName?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }
+): { user: UserAccount } | { error: string; status: number } {
+  const db = readDb();
+  const user = db.users.find((u) => u.id === userId);
+  if (!user) {
+    return { error: "Account not found.", status: 404 };
+  }
+
+  if (params.newPassword) {
+    if (!params.currentPassword) {
+      return {
+        error: "Please enter your current password to set a new password.",
+        status: 400,
+      };
+    }
+    if (
+      !verifyPassword(
+        params.currentPassword,
+        user.passwordSalt,
+        user.passwordHash
+      )
+    ) {
+      return { error: "Current password is incorrect.", status: 401 };
+    }
+    const nextSalt = crypto.randomBytes(16).toString("hex");
+    user.passwordSalt = nextSalt;
+    user.passwordHash = hashPassword(params.newPassword, nextSalt);
+  }
+
+  if (params.displayName !== undefined) {
+    const cleaned = params.displayName.trim();
+    if (!cleaned) {
+      return { error: "Display name cannot be empty.", status: 400 };
+    }
+    user.displayName = cleaned;
+  }
+
+  user.updatedAt = new Date().toISOString();
+  writeDb(db);
+  return { user: toPublicUser(user) };
+}
+
+function findUserProjectRef(
+  db: PerlaDatabaseFile,
+  userId: string,
+  projectId: string
+): { project: TravelProject; shareKey: string | null; isOwner: boolean } | null {
+  const owned = db.foldersByUser[userId] || [];
+  const ownedMatch = owned.find((p) => p.id === projectId);
+  if (ownedMatch) {
+    const shareKey = ownedMatch.shareId
+      ? normalizeShareCode(ownedMatch.shareId)
+      : null;
+    const canonical =
+      shareKey && db.sharedFolders[shareKey]
+        ? db.sharedFolders[shareKey]
+        : ownedMatch;
+    return { project: canonical, shareKey, isOwner: true };
+  }
+
+  const joinedCodes = db.joinedShareIdsByUser[userId] || [];
+  for (const rawCode of joinedCodes) {
+    const key = normalizeShareCode(rawCode);
+    const shared = db.sharedFolders[key];
+    if (shared && shared.id === projectId && shared.collaborationEnabled) {
+      return { project: shared, shareKey: key, isOwner: false };
+    }
+  }
+  return null;
+}
+
+function commitProjectChange(
+  db: PerlaDatabaseFile,
+  userId: string,
+  updated: TravelProject,
+  shareKey: string | null
+): void {
+  if (shareKey && db.sharedFolders[shareKey]) {
+    db.sharedFolders[shareKey] = updated;
+    const ownerId = updated.ownerId || userId;
+    if (db.foldersByUser[ownerId]) {
+      db.foldersByUser[ownerId] = db.foldersByUser[ownerId].map((p) =>
+        p.id === updated.id ? updated : p
+      );
+    }
+  } else {
+    const list = db.foldersByUser[userId] || [];
+    const idx = list.findIndex((p) => p.id === updated.id);
+    if (idx >= 0) {
+      list[idx] = updated;
+    } else {
+      list.unshift(updated);
+    }
+    db.foldersByUser[userId] = list;
+  }
+}
+
+export function getProjectForUser(
+  userId: string,
+  projectId: string
+): TravelProject | null {
+  const db = readDb();
+  return findUserProjectRef(db, userId, projectId)?.project || null;
+}
+
+export function createProjectForUser(
+  userId: string,
+  input: Omit<
+    TravelProject,
+    | "id"
+    | "shareId"
+    | "collaborationEnabled"
+    | "ownerId"
+    | "ownerName"
+    | "version"
+    | "pearls"
+    | "itinerary"
+    | "timelyEvents"
+    | "recommendations"
+    | "createdAt"
+    | "updatedAt"
+  > & { id?: string }
+): TravelProject {
+  const db = readDb();
+  const actor = db.users.find((u) => u.id === userId);
+  const now = new Date().toISOString();
+  const slugBase = input.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  const id =
+    input.id?.trim() ||
+    `${slugBase || "trip"}-${crypto.randomBytes(3).toString("hex")}`;
+
+  const created: TravelProject = {
+    ...input,
+    id,
+    shareId: generateShareId(),
+    collaborationEnabled: false,
+    ownerId: userId,
+    ownerName: actor?.displayName || "Traveler",
+    version: 1,
+    pearls: [],
+    itinerary: null,
+    timelyEvents: null,
+    recommendations: null,
+    canvas: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const owned = db.foldersByUser[userId] || [];
+  db.foldersByUser[userId] = [created, ...owned.filter((p) => p.id !== id)];
+  writeDb(db);
+  return created;
+}
+
+export function patchProjectForUser(
+  userId: string,
+  projectId: string,
+  patch: Partial<TravelProject>,
+  editorLabel?: string
+): { project: TravelProject } | { error: string; status: number } {
+  const db = readDb();
+  const ref = findUserProjectRef(db, userId, projectId);
+  if (!ref) {
+    return { error: "Trip folder not found.", status: 404 };
+  }
+
+  const actor = db.users.find((u) => u.id === userId);
+  const updated: TravelProject = {
+    ...ref.project,
+    ...patch,
+    id: ref.project.id,
+    ownerId: ref.project.ownerId,
+    ownerName: ref.project.ownerName,
+    shareId: ref.project.shareId,
+    collaborationEnabled: ref.project.collaborationEnabled,
+    collaborators: ref.project.collaborators,
+    version: (ref.project.version || 1) + 1,
+    lastEditedBy: editorLabel || actor?.displayName || "Traveler",
+    updatedAt: new Date().toISOString(),
+  };
+
+  commitProjectChange(db, userId, updated, ref.shareKey);
+  writeDb(db);
+  return { project: updated };
+}
+
+export function deleteProjectForUser(
+  userId: string,
+  projectId: string
+): { deleted: true } | { error: string; status: number } {
+  const db = readDb();
+  const ref = findUserProjectRef(db, userId, projectId);
+  if (!ref) {
+    return { error: "Trip folder not found.", status: 404 };
+  }
+
+  if (ref.isOwner) {
+    db.foldersByUser[userId] = (db.foldersByUser[userId] || []).filter(
+      (p) => p.id !== projectId
+    );
+    if (ref.shareKey && db.sharedFolders[ref.shareKey]) {
+      delete db.sharedFolders[ref.shareKey];
+    }
+  } else if (ref.shareKey) {
+    db.joinedShareIdsByUser[userId] = (
+      db.joinedShareIdsByUser[userId] || []
+    ).filter((c) => normalizeShareCode(c) !== ref.shareKey);
+  }
+
+  writeDb(db);
+  return { deleted: true };
+}
+
+export function addPearlForUser(
+  userId: string,
+  projectId: string,
+  pearlInput: Omit<Pearl, "id" | "createdAt">,
+  editorLabel?: string
+): { pearl: Pearl; project: TravelProject } | { error: string; status: number } {
+  const db = readDb();
+  const ref = findUserProjectRef(db, userId, projectId);
+  if (!ref) {
+    return { error: "Trip folder not found.", status: 404 };
+  }
+
+  const actor = db.users.find((u) => u.id === userId);
+  const now = new Date().toISOString();
+  const pearl: Pearl = {
+    ...pearlInput,
+    id: `pearl-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+    createdAt: now,
+  };
+
+  const updated: TravelProject = {
+    ...ref.project,
+    pearls: [pearl, ...ref.project.pearls],
+    version: (ref.project.version || 1) + 1,
+    lastEditedBy: editorLabel || actor?.displayName || "Traveler",
+    updatedAt: now,
+  };
+
+  commitProjectChange(db, userId, updated, ref.shareKey);
+  writeDb(db);
+  return { pearl, project: updated };
+}
+
+export function updatePearlForUser(
+  userId: string,
+  projectId: string,
+  pearlId: string,
+  patch: Partial<Omit<Pearl, "id" | "createdAt">>
+): { pearl: Pearl; project: TravelProject } | { error: string; status: number } {
+  const db = readDb();
+  const ref = findUserProjectRef(db, userId, projectId);
+  if (!ref) {
+    return { error: "Trip folder not found.", status: 404 };
+  }
+
+  let updatedPearl: Pearl | null = null;
+  const nextPearls = ref.project.pearls.map((p) => {
+    if (p.id !== pearlId) return p;
+    updatedPearl = { ...p, ...patch, id: p.id, createdAt: p.createdAt };
+    return updatedPearl;
+  });
+
+  if (!updatedPearl) {
+    return { error: "Spot (Pearl) not found in this trip.", status: 404 };
+  }
+
+  const actor = db.users.find((u) => u.id === userId);
+  const updated: TravelProject = {
+    ...ref.project,
+    pearls: nextPearls,
+    version: (ref.project.version || 1) + 1,
+    lastEditedBy: actor?.displayName || "Traveler",
+    updatedAt: new Date().toISOString(),
+  };
+
+  commitProjectChange(db, userId, updated, ref.shareKey);
+  writeDb(db);
+  return { pearl: updatedPearl, project: updated };
+}
+
+export function deletePearlForUser(
+  userId: string,
+  projectId: string,
+  pearlId: string
+): { project: TravelProject } | { error: string; status: number } {
+  const db = readDb();
+  const ref = findUserProjectRef(db, userId, projectId);
+  if (!ref) {
+    return { error: "Trip folder not found.", status: 404 };
+  }
+
+  const nextPearls = ref.project.pearls.filter((p) => p.id !== pearlId);
+  if (nextPearls.length === ref.project.pearls.length) {
+    return { error: "Spot (Pearl) not found in this trip.", status: 404 };
+  }
+
+  const actor = db.users.find((u) => u.id === userId);
+  const updated: TravelProject = {
+    ...ref.project,
+    pearls: nextPearls,
+    version: (ref.project.version || 1) + 1,
+    lastEditedBy: actor?.displayName || "Traveler",
+    updatedAt: new Date().toISOString(),
+  };
+
+  commitProjectChange(db, userId, updated, ref.shareKey);
+  writeDb(db);
+  return { project: updated };
+}
+
+export function getCustomPlacesForUser(userId: string): CustomPlace[] {
+  const db = readDb();
+  return db.customPlacesByUser[userId] || [];
+}
+
+export function addCustomPlaceForUser(
+  userId: string,
+  input: Omit<CustomPlace, "id" | "createdAt" | "updatedAt">
+): CustomPlace {
+  const db = readDb();
+  const now = new Date().toISOString();
+  const created: CustomPlace = {
+    ...input,
+    id: `place-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`,
+    createdAt: now,
+    updatedAt: now,
+  };
+  const existing = db.customPlacesByUser[userId] || [];
+  db.customPlacesByUser[userId] = [created, ...existing];
+  writeDb(db);
+  return created;
+}
+
+export function deleteCustomPlaceForUser(
+  userId: string,
+  placeId: string
+): boolean {
+  const db = readDb();
+  const existing = db.customPlacesByUser[userId] || [];
+  const next = existing.filter((p) => p.id !== placeId);
+  if (next.length === existing.length) return false;
+  db.customPlacesByUser[userId] = next;
+  writeDb(db);
+  return true;
+}
+
+export function getDatabaseStats(): {
+  storageDir: string;
+  writable: boolean;
+  usersCount: number;
+  sharedTripsCount: number;
+} {
+  const dir = resolveDbDir();
+  const db = readDb();
+  return {
+    storageDir: path.basename(dir),
+    writable: true,
+    usersCount: db.users.length,
+    sharedTripsCount: Object.keys(db.sharedFolders).length,
+  };
+}
+

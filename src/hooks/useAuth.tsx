@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import {
@@ -20,6 +21,7 @@ import {
   signInUser,
   signOutUser,
   signUpUser,
+  updateAccountProfile,
 } from "@/lib/authClient";
 import { travelRepository } from "@/lib/storage";
 
@@ -28,6 +30,7 @@ interface AuthContextValue {
   backend: DatabaseBackendKind;
   loading: boolean;
   syncing: boolean;
+  syncError: string | null;
   lastSyncedAt: string | null;
   accountProjects: TravelProject[] | null;
   customPlaces: CustomPlace[];
@@ -38,6 +41,11 @@ interface AuthContextValue {
   }) => Promise<void>;
   signIn: (params: { email: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
+  updateProfile: (patch: {
+    displayName?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }) => Promise<UserAccount>;
   syncAccountProjects: (nextProjects: TravelProject[]) => void;
   addCustomPlace: (
     place: Omit<CustomPlace, "id" | "createdAt" | "updatedAt">
@@ -74,11 +82,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [backend, setBackend] = useState<DatabaseBackendKind>("server-db");
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [accountProjects, setAccountProjects] = useState<TravelProject[] | null>(
     null
   );
   const [customPlaces, setCustomPlaces] = useState<CustomPlace[]>([]);
+
+  const syncTimerRef = useRef<number | null>(null);
+  const pendingProjectsRef = useRef<TravelProject[] | null>(null);
 
   // Restore existing session on mount
   useEffect(() => {
@@ -107,9 +119,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Flush any debounced project save cleanly on unmount
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+      }
+    };
+  }, []);
+
   const signUp = useCallback(
     async (params: { email: string; password: string; displayName?: string }) => {
-      // Carry over any trips the user created as a guest into their new account
       const currentGuestProjects = travelRepository.loadProjects();
       const session = await signUpUser({
         ...params,
@@ -117,6 +137,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       setBackend(session.backend);
       setUser(session.user);
+      setSyncError(null);
       if (session.user) {
         const data = await loadAccountData(session.user, session.backend);
         setAccountProjects(data.projects);
@@ -132,6 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const session = await signInUser(params);
       setBackend(session.backend);
       setUser(session.user);
+      setSyncError(null);
       if (session.user) {
         const data = await loadAccountData(session.user, session.backend);
         setAccountProjects(data.projects);
@@ -143,24 +165,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    if (user && pendingProjectsRef.current) {
+      const toFlush = pendingProjectsRef.current;
+      pendingProjectsRef.current = null;
+      await saveAccountData(user, backend, { projects: toFlush }).catch(
+        () => {}
+      );
+    }
     await signOutUser(backend);
     setUser(null);
     setAccountProjects(null);
     setCustomPlaces(loadGuestCustomPlaces());
     setLastSyncedAt(null);
-  }, [backend]);
+    setSyncError(null);
+  }, [backend, user]);
+
+  const updateProfile = useCallback(
+    async (patch: {
+      displayName?: string;
+      currentPassword?: string;
+      newPassword?: string;
+    }): Promise<UserAccount> => {
+      if (!user) throw new Error("Not signed in.");
+      const updated = await updateAccountProfile(user, backend, patch);
+      setUser(updated);
+      return updated;
+    },
+    [user, backend]
+  );
 
   const syncAccountProjects = useCallback(
     (nextProjects: TravelProject[]) => {
       if (!user) return;
       setAccountProjects(nextProjects);
+      pendingProjectsRef.current = nextProjects;
       setSyncing(true);
-      saveAccountData(user, backend, { projects: nextProjects })
-        .then(() => setLastSyncedAt(new Date().toISOString()))
-        .catch(() => {
-          // Keep optimistic UI state on transient error
-        })
-        .finally(() => setSyncing(false));
+      setSyncError(null);
+
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+      }
+
+      syncTimerRef.current = window.setTimeout(() => {
+        syncTimerRef.current = null;
+        const snapshot = pendingProjectsRef.current;
+        pendingProjectsRef.current = null;
+        if (!snapshot) {
+          setSyncing(false);
+          return;
+        }
+        saveAccountData(user, backend, { projects: snapshot })
+          .then(() => {
+            setLastSyncedAt(new Date().toISOString());
+            setSyncError(null);
+          })
+          .catch((err) => {
+            setSyncError(
+              err instanceof Error ? err.message : "Could not sync changes."
+            );
+          })
+          .finally(() => {
+            if (!pendingProjectsRef.current) setSyncing(false);
+          });
+      }, 450);
     },
     [user, backend]
   );
@@ -183,7 +254,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (user) {
           setSyncing(true);
           saveAccountData(user, backend, { customPlaces: next })
-            .then(() => setLastSyncedAt(new Date().toISOString()))
+            .then(() => {
+              setLastSyncedAt(new Date().toISOString());
+              setSyncError(null);
+            })
             .catch(() => {})
             .finally(() => setSyncing(false));
         } else {
@@ -203,7 +277,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (user) {
           setSyncing(true);
           saveAccountData(user, backend, { customPlaces: next })
-            .then(() => setLastSyncedAt(new Date().toISOString()))
+            .then(() => {
+              setLastSyncedAt(new Date().toISOString());
+              setSyncError(null);
+            })
             .catch(() => {})
             .finally(() => setSyncing(false));
         } else {
@@ -222,12 +299,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         backend,
         loading,
         syncing,
+        syncError,
         lastSyncedAt,
         accountProjects,
         customPlaces,
         signUp,
         signIn,
         signOut,
+        updateProfile,
         syncAccountProjects,
         addCustomPlace,
         deleteCustomPlace,

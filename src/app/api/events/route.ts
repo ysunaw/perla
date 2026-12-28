@@ -11,6 +11,8 @@ import {
 import { fallbackResearchTimelyEvents } from "@/lib/fallbacks";
 import { formatDateRange } from "@/types/perla";
 
+export const maxDuration = 60;
+
 const timelyEventsResponseSchema: JsonSchemaObject = {
   type: "object",
   properties: {

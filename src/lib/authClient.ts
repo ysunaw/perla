@@ -147,7 +147,13 @@ function setSupabaseToken(token: string | null): void {
 function projectToSupabaseRow(userId: string, p: TravelProject) {
   return {
     id: p.id,
-    owner_id: userId,
+    owner_id: p.ownerId || userId,
+    owner_name: p.ownerName || "",
+    share_id: p.shareId ?? null,
+    collaboration_enabled: Boolean(p.collaborationEnabled),
+    collaborators: p.collaborators ?? [],
+    version: p.version ?? 1,
+    last_edited_by: p.lastEditedBy ?? null,
     name: p.name,
     destination: p.destination,
     places_to_go: p.placesToGo,
@@ -165,6 +171,8 @@ function projectToSupabaseRow(userId: string, p: TravelProject) {
     timely_events: p.timelyEvents ?? null,
     recommendations: p.recommendations ?? null,
     canvas: p.canvas ?? null,
+    google_map_url: p.googleMapUrl ?? null,
+    agent_messages: p.agentMessages ?? [],
     created_at: p.createdAt,
     updated_at: p.updatedAt,
   };
@@ -173,6 +181,16 @@ function projectToSupabaseRow(userId: string, p: TravelProject) {
 function supabaseRowToProject(row: Record<string, unknown>): TravelProject {
   return {
     id: String(row.id),
+    ownerId: typeof row.owner_id === "string" ? row.owner_id : undefined,
+    ownerName: typeof row.owner_name === "string" ? row.owner_name : undefined,
+    shareId: typeof row.share_id === "string" ? row.share_id : undefined,
+    collaborationEnabled: Boolean(row.collaboration_enabled),
+    collaborators: Array.isArray(row.collaborators)
+      ? (row.collaborators as TravelProject["collaborators"])
+      : undefined,
+    version: typeof row.version === "number" ? row.version : 1,
+    lastEditedBy:
+      typeof row.last_edited_by === "string" ? row.last_edited_by : undefined,
     name: String(row.name || "Untitled Trip"),
     destination: String(row.destination || ""),
     placesToGo: String(row.places_to_go || ""),
@@ -195,6 +213,11 @@ function supabaseRowToProject(row: Record<string, unknown>): TravelProject {
     recommendations:
       (row.recommendations as TravelProject["recommendations"]) ?? null,
     canvas: (row.canvas as TravelProject["canvas"]) ?? null,
+    googleMapUrl:
+      typeof row.google_map_url === "string" ? row.google_map_url : undefined,
+    agentMessages: Array.isArray(row.agent_messages)
+      ? (row.agent_messages as TravelProject["agentMessages"])
+      : undefined,
     createdAt: String(row.created_at || new Date().toISOString()),
     updatedAt: String(row.updated_at || new Date().toISOString()),
   };
@@ -597,33 +620,51 @@ export async function saveAccountData(
     };
 
     if (payload.projects) {
-      // Replace owner's rows cleanly to preserve deletions as well as updates
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/travel_projects?owner_id=eq.${encodeURIComponent(
-          user.id
-        )}`,
-        { method: "DELETE", headers }
+      const ownedProjects = payload.projects.filter(
+        (p) => !p.ownerId || p.ownerId === user.id
       );
-      if (payload.projects.length > 0) {
-        await fetch(`${SUPABASE_URL}/rest/v1/travel_projects`, {
+
+      // 1. Upsert current rows first so data is never lost if a request fails
+      if (ownedProjects.length > 0) {
+        const upsertRes = await fetch(`${SUPABASE_URL}/rest/v1/travel_projects`, {
           method: "POST",
           headers,
           body: JSON.stringify(
-            payload.projects.map((p) => projectToSupabaseRow(user.id, p))
+            ownedProjects.map((p) => projectToSupabaseRow(user.id, p))
           ),
         });
+        if (!upsertRes.ok) {
+          throw new Error("Could not sync travel folders to Supabase.");
+        }
+      }
+
+      // 2. Selectively delete only rows that were removed by the user
+      const keepIds = new Set(ownedProjects.map((p) => p.id));
+      const existingRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/travel_projects?owner_id=eq.${encodeURIComponent(
+          user.id
+        )}&select=id`,
+        { headers }
+      );
+      if (existingRes.ok) {
+        const existingRows = (await existingRes.json()) as Array<{ id: string }>;
+        const staleIds = existingRows
+          .map((r) => r.id)
+          .filter((id) => !keepIds.has(id));
+        for (const staleId of staleIds) {
+          await fetch(
+            `${SUPABASE_URL}/rest/v1/travel_projects?owner_id=eq.${encodeURIComponent(
+              user.id
+            )}&id=eq.${encodeURIComponent(staleId)}`,
+            { method: "DELETE", headers }
+          );
+        }
       }
     }
 
     if (payload.customPlaces) {
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/custom_places?owner_id=eq.${encodeURIComponent(
-          user.id
-        )}`,
-        { method: "DELETE", headers }
-      );
       if (payload.customPlaces.length > 0) {
-        await fetch(`${SUPABASE_URL}/rest/v1/custom_places`, {
+        const upsertRes = await fetch(`${SUPABASE_URL}/rest/v1/custom_places`, {
           method: "POST",
           headers,
           body: JSON.stringify(
@@ -645,20 +686,126 @@ export async function saveAccountData(
             }))
           ),
         });
+        if (!upsertRes.ok) {
+          throw new Error("Could not sync custom places to Supabase.");
+        }
+      }
+
+      const keepIds = new Set(payload.customPlaces.map((c) => c.id));
+      const existingRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/custom_places?owner_id=eq.${encodeURIComponent(
+          user.id
+        )}&select=id`,
+        { headers }
+      );
+      if (existingRes.ok) {
+        const existingRows = (await existingRes.json()) as Array<{ id: string }>;
+        const staleIds = existingRows
+          .map((r) => r.id)
+          .filter((id) => !keepIds.has(id));
+        for (const staleId of staleIds) {
+          await fetch(
+            `${SUPABASE_URL}/rest/v1/custom_places?owner_id=eq.${encodeURIComponent(
+              user.id
+            )}&id=eq.${encodeURIComponent(staleId)}`,
+            { method: "DELETE", headers }
+          );
+        }
       }
     }
     return;
   }
 
   if (backend === "server-db") {
-    await fetch(`${API_BASE}/api/user/data`, {
+    const res = await fetch(`${API_BASE}/api/user/data`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(payload),
     });
+    if (!res.ok) {
+      throw new Error("Could not save changes to server database.");
+    }
     return;
   }
 
   writeVaultData(user.id, payload);
 }
+
+export async function updateAccountProfile(
+  user: UserAccount,
+  backend: DatabaseBackendKind,
+  patch: {
+    displayName?: string;
+    currentPassword?: string;
+    newPassword?: string;
+  }
+): Promise<UserAccount> {
+  const nextName = patch.displayName?.trim();
+
+  if (backend === "supabase" && hasSupabaseConfig()) {
+    const token = getSupabaseToken();
+    if (!token) throw new Error("Session expired. Please sign in again.");
+    const body: Record<string, unknown> = {};
+    if (nextName) body.data = { display_name: nextName };
+    if (patch.newPassword) body.password = patch.newPassword;
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      method: "PUT",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.msg || data.error_description || "Could not update profile.");
+    }
+    return {
+      ...user,
+      displayName: nextName || user.displayName,
+    };
+  }
+
+  if (backend === "server-db") {
+    const res = await fetch(`${API_BASE}/api/auth/me`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(patch),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Could not update profile.");
+    }
+    return data.user as UserAccount;
+  }
+
+  // Browser vault fallback
+  const users = readVaultUsers();
+  const idx = users.findIndex((u) => u.id === user.id);
+  if (idx < 0) throw new Error("Account not found.");
+  const record = { ...users[idx] };
+  if (nextName) record.displayName = nextName;
+  if (patch.newPassword) {
+    if (!patch.currentPassword) {
+      throw new Error("Please enter your current password.");
+    }
+    const oldHash = await hashVaultPassword(patch.currentPassword, record.salt);
+    if (oldHash !== record.passwordHash) {
+      throw new Error("Current password is incorrect.");
+    }
+    const newSalt =
+      Math.random().toString(36).slice(2) + Date.now().toString(36);
+    record.salt = newSalt;
+    record.passwordHash = await hashVaultPassword(patch.newPassword, newSalt);
+  }
+  users[idx] = record;
+  writeVaultUsers(users);
+  return {
+    ...user,
+    displayName: record.displayName,
+  };
+}
+

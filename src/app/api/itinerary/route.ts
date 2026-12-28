@@ -9,6 +9,9 @@ import {
   JsonSchemaObject,
 } from "@/lib/gemini";
 import { fallbackBuildItinerary } from "@/lib/fallbacks";
+import { getDestinationTransitProfile } from "@/lib/transitGuide";
+
+export const maxDuration = 60;
 
 const itineraryResponseSchema: JsonSchemaObject = {
   type: "object",
@@ -134,8 +137,19 @@ export async function POST(request: Request) {
       2
     );
 
+    const transitProfile = getDestinationTransitProfile(
+      projectBrief?.destination || "",
+      pearls
+    );
+    const corridorSummary =
+      transitProfile.corridors.length > 0
+        ? transitProfile.corridors
+            .map((c) => `${c.name} (${c.line})`)
+            .join("; ")
+        : "Group by walkable pockets or direct road/transit corridors";
+
     const briefBlock = projectBrief
-      ? `\nProject Brief:\n- Trip Name: ${projectBrief.name || "Untitled"}\n- Destination: ${projectBrief.destination || "N/A"}\n- Dates: ${projectBrief.startDate || "TBD"} to ${projectBrief.endDate || "TBD"}\n- Target Areas: ${projectBrief.placesToGo || "N/A"}\n- Hotel / Home Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, coords: ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}\n- Trip Notes: ${projectBrief.instructions || "None"}\n`
+      ? `\nProject Brief:\n- Trip Name: ${projectBrief.name || "Untitled"}\n- Destination: ${projectBrief.destination || "N/A"}\n- Ideal Getting-Around Style: ${transitProfile.modeLabel} (${transitProfile.transitSystemName})\n- Natural Transit Corridors: ${corridorSummary}\n- Dates: ${projectBrief.startDate || "TBD"} to ${projectBrief.endDate || "TBD"}\n- Target Areas: ${projectBrief.placesToGo || "N/A"}\n- Hotel / Home Base: ${projectBrief.hotel ? `${projectBrief.hotel.name} (${projectBrief.hotel.neighborhood || ""}, coords: ${projectBrief.hotel.lat}, ${projectBrief.hotel.lng})` : "Not set"}\n- Trip Notes: ${projectBrief.instructions || "None"}\n`
       : "";
 
     const paceGuidance =
@@ -147,14 +161,15 @@ export async function POST(request: Request) {
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are perla's master geographic route planner. Cluster the traveler's saved Pearls into logical, low-transit daily loops based on their real lat/lng coordinates, neighborhoods, their Hotel home base (when provided, prioritize places convenient to the hotel and note walk/transit time from the hotel to each day's first stop), and the traveler's trip notes. Only use pearlIds and coordinates from the provided saved Pearls list. For each stop's timeBlock, write a natural 2–4 word moment or highlight label (like 'Morning garden stroll', 'Midday coffee ritual', 'Afternoon vintage hunt', 'Golden hour walk', or 'Evening dinner table') instead of rigid clock times.",
+        "You are perla's master geographic & urban-transit route planner. Cluster the traveler's saved Pearls into logical daily loops based on ACTUAL real-world travel reachability (shared subway/metro stations & direct lines in transit cities, real walkable street pockets in walkable cities, or smooth driving corridors in car-oriented destinations) — NEVER just straight-line crow-flies map proximity. Account for their Hotel home base when provided, and write realistic, mode-specific transitNote details (naming the nearest subway/metro station & line, actual walking minutes, or driving minutes). Only use pearlIds and coordinates from the provided saved Pearls list. For each stop's timeBlock, write a natural 2–4 word moment or highlight label (like 'Morning garden stroll', 'Midday coffee ritual', 'Afternoon vintage hunt', 'Golden hour walk', or 'Evening dinner table') instead of rigid clock times.",
       prompt: `Create a ${durationDays}-day itinerary at a "${pace}" pace${focusTags.length ? ` emphasizing: ${focusTags.join(", ")}` : ""}.
 Pace goal: ${paceGuidance}${briefBlock}
 Saved Pearls to schedule:
 ${pearlListJson}
 
 Rules:
-- Cluster geographically nearby Pearls onto the same day to minimize transit.
+- Cluster Pearls by real ${transitProfile.modeLabel} reachability (e.g. same subway line/station cluster, walkable neighborhood pocket, or single driving corridor) rather than straight-line distance alone.
+- In each stop's transitNote, specify the actual travel mode & realistic time (e.g. "6 min walk from Omotesando Sta.", "11 min on Ginza Line to Shibuya", or "12 min drive along Sunset Blvd").
 - Preserve exact pearlId, lat, and lng from the input for every stop.
 - Never put rigid clock times like "09:30 – 10:30" in timeBlock; instead write an evocative moment/highlight (e.g., "Morning stroll", "Afternoon gallery", "Sunset viewpoint", "Evening table").
 - Respect the traveler's dates, hotel base, and trip notes.`,

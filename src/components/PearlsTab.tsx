@@ -2,14 +2,16 @@
 
 import React, { useMemo, useState } from "react";
 import {
+  ArrowRight,
   Check,
   Clock,
-  Code2,
   Edit3,
   ExternalLink,
+  Globe,
   Link2,
   Loader2,
   MapPin,
+  NotebookPen,
   RotateCcw,
   Search,
   Sparkles,
@@ -19,11 +21,11 @@ import {
 import { Pearl, PearlCategory, ProjectBrief } from "@/types/perla";
 import { extractPearlApi } from "@/lib/apiClient";
 import {
-  buildPearlEmbedHtml,
   buildSinglePinGoogleMapsUrl,
   extractFirstUrl,
   getSourceLinkLabel,
 } from "@/lib/exportTrip";
+import { PearlDetailView } from "./PearlDetailView";
 
 const CATEGORIES: PearlCategory[] = [
   "Coffee & Tea",
@@ -93,8 +95,10 @@ interface PearlsTabProps {
   projectBrief: ProjectBrief;
   pearls: Pearl[];
   selectedPearlId: string | null;
+  activePearlId?: string | null;
   canResetSeed: boolean;
   onSelectPearl: (pearl: Pearl) => void;
+  onOpenPearlDetail?: (pearl: Pearl | null) => void;
   onAddPearl: (pearl: Omit<Pearl, "id" | "createdAt">) => Pearl;
   onUpdatePearl: (
     id: string,
@@ -123,20 +127,35 @@ export function PearlsTab({
   projectBrief,
   pearls,
   selectedPearlId,
+  activePearlId,
   canResetSeed,
   onSelectPearl,
+  onOpenPearlDetail,
   onAddPearl,
   onUpdatePearl,
   onDeletePearl,
   onResetSeed,
   onAiModeDetected,
 }: PearlsTabProps) {
+  const [internalOpenId, setInternalOpenId] = useState<string | null>(null);
+  const currentOpenPearlId =
+    activePearlId !== undefined ? activePearlId : internalOpenId;
+
+  const setOpenPearl = (pearl: Pearl | null) => {
+    if (onOpenPearlDetail) {
+      onOpenPearlDetail(pearl);
+    } else {
+      setInternalOpenId(pearl?.id || null);
+    }
+    if (pearl) {
+      onSelectPearl(pearl);
+    }
+  };
   const [rawInput, setRawInput] = useState("");
   const [isShucking, setIsShucking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
   const [sortNearestHotel, setSortNearestHotel] = useState(false);
-  const [copiedEmbedId, setCopiedEmbedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
     name: string;
@@ -146,6 +165,7 @@ export function PearlsTab({
     vibeTags: string;
     summary: string;
     sourceUrl: string;
+    websiteUrl: string;
   } | null>(null);
 
   const quickSamples = useMemo(
@@ -201,28 +221,8 @@ export function PearlsTab({
       vibeTags: pearl.vibeTags.join(", "),
       summary: pearl.summary,
       sourceUrl: pearl.sourceUrl || extractFirstUrl(pearl.sourceNote) || "",
+      websiteUrl: pearl.websiteUrl || "",
     });
-  };
-
-  const handleCopyEmbed = async (pearl: Pearl, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const resolvedSource = pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
-    const html = buildPearlEmbedHtml({
-      name: pearl.name,
-      lat: pearl.lat,
-      lng: pearl.lng,
-      neighborhood: pearl.neighborhood,
-      sourceUrl: resolvedSource,
-    });
-    try {
-      await navigator.clipboard.writeText(html);
-      setCopiedEmbedId(pearl.id);
-      window.setTimeout(() => {
-        setCopiedEmbedId((prev) => (prev === pearl.id ? null : prev));
-      }, 2200);
-    } catch {
-      window.prompt("Copy HTML embed code:", html);
-    }
   };
 
   const saveEdit = (id: string, e: React.FormEvent) => {
@@ -246,6 +246,7 @@ export function PearlsTab({
       vibeTags: tags.length ? tags : ["Saved"],
       summary: editDraft.summary.trim(),
       sourceUrl: editDraft.sourceUrl.trim() || undefined,
+      websiteUrl: editDraft.websiteUrl.trim() || undefined,
     });
     setEditingId(null);
     setEditDraft(null);
@@ -268,6 +269,28 @@ export function PearlsTab({
         distanceKm(projectBrief.hotel, a) - distanceKm(projectBrief.hotel, b)
       );
     });
+
+  const openPearlIndex = currentOpenPearlId
+    ? pearls.findIndex((p) => p.id === currentOpenPearlId)
+    : -1;
+  const openPearl = openPearlIndex >= 0 ? pearls[openPearlIndex] : null;
+
+  if (openPearl) {
+    return (
+      <PearlDetailView
+        pearl={openPearl}
+        pearlNumber={openPearlIndex + 1}
+        allPearls={pearls}
+        projectBrief={projectBrief}
+        onBack={() => setOpenPearl(null)}
+        onSelectOtherPearl={(other) => setOpenPearl(other)}
+        onUpdatePearl={onUpdatePearl}
+        onAddPearl={onAddPearl}
+        onDeletePearl={onDeletePearl}
+        onAiModeDetected={onAiModeDetected}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -518,6 +541,18 @@ export function PearlsTab({
                     />
                     <input
                       type="url"
+                      value={editDraft.websiteUrl}
+                      onChange={(e) =>
+                        setEditDraft({
+                          ...editDraft,
+                          websiteUrl: e.target.value,
+                        })
+                      }
+                      placeholder="Official website URL (optional)"
+                      className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
+                    />
+                    <input
+                      type="url"
                       value={editDraft.sourceUrl}
                       onChange={(e) =>
                         setEditDraft({
@@ -525,7 +560,7 @@ export function PearlsTab({
                           sourceUrl: e.target.value,
                         })
                       }
-                      placeholder="Original link (Maps, IG, TikTok, blog URL)"
+                      placeholder="Saved source link (Maps, IG, TikTok, blog URL)"
                       className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
                     />
                   </div>
@@ -558,11 +593,11 @@ export function PearlsTab({
                 key={pearl.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => onSelectPearl(pearl)}
+                onClick={() => setOpenPearl(pearl)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onSelectPearl(pearl);
+                    setOpenPearl(pearl);
                   }
                 }}
                 className={`group relative cursor-pointer rounded-2xl border p-4 text-left transition-all ${
@@ -571,7 +606,7 @@ export function PearlsTab({
                     : "border-lilac-200 bg-white/95 shadow-soft-sm hover:border-lilac-300 hover:shadow-soft"
                 }`}
               >
-                {/* Tiny notched ribbon bookmark when selected */}
+                {/* Tiny notched ribbon tab when selected */}
                 {isSelected && (
                   <span
                     aria-hidden="true"
@@ -594,6 +629,12 @@ export function PearlsTab({
                       <span className="text-[11px] font-medium text-plum-600">
                         {pearl.neighborhood}
                       </span>
+                      {pearl.personalNotes?.trim() && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-butter-soft px-2 py-0.5 text-[9.5px] font-semibold text-butter-ink">
+                          <NotebookPen className="h-2.5 w-2.5" />
+                          Notes
+                        </span>
+                      )}
                     </div>
                     <h3 className="font-pearl text-[24px] font-normal italic leading-tight text-plum transition-colors group-hover:text-lavender-700">
                       {pearl.name}
@@ -647,7 +688,7 @@ export function PearlsTab({
                   ))}
                 </div>
 
-                {/* Action Row: Google Maps + Pasted Source Link + HTML Embed */}
+                {/* Action Row: Google Maps + Official Website (when available) + Pasted Source Link + Open Card */}
                 {(() => {
                   const mapsUrl = buildSinglePinGoogleMapsUrl(
                     pearl.name,
@@ -655,61 +696,62 @@ export function PearlsTab({
                     pearl.lng,
                     pearl.neighborhood || projectBrief.destination
                   );
+                  const websiteUrl = pearl.websiteUrl?.trim() || undefined;
                   const pastedUrl =
                     pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
-                  const isCopied = copiedEmbedId === pearl.id;
+                  const showPastedUrl =
+                    pastedUrl && pastedUrl !== websiteUrl ? pastedUrl : undefined;
 
                   return (
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-lilac-100 pt-2.5">
-                      <a
-                        href={mapsUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-1 text-[10px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700"
-                      >
-                        <MapPin className="h-3 w-3 text-lavender" />
-                        Google Maps
-                        <ExternalLink className="h-2.5 w-2.5 opacity-70" />
-                      </a>
-
-                      {pastedUrl && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-lilac-100 pt-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <a
-                          href={pastedUrl}
+                          href={mapsUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          title={pastedUrl}
-                          className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-2.5 py-1 text-[10px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft"
+                          className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-1 text-[10px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700"
                         >
-                          <Link2 className="h-3 w-3" />
-                          {getSourceLinkLabel(pastedUrl)}
+                          <MapPin className="h-3 w-3 text-lavender" />
+                          Google Maps
                           <ExternalLink className="h-2.5 w-2.5 opacity-70" />
                         </a>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={(e) => handleCopyEmbed(pearl, e)}
-                        title="Copy HTML iframe embed code for this Pearl"
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                          isCopied
-                            ? "border-matcha-ink/30 bg-matcha-soft text-matcha-ink"
-                            : "border-lilac-200 bg-white text-plum-600 hover:border-lavender hover:bg-lilac-50 hover:text-plum"
-                        }`}
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check className="h-3 w-3" />
-                            Copied HTML
-                          </>
-                        ) : (
-                          <>
-                            <Code2 className="h-3 w-3 text-lavender" />
-                            Embed
-                          </>
+                        {websiteUrl && (
+                          <a
+                            href={websiteUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title={websiteUrl}
+                            className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+                          >
+                            <Globe className="h-3 w-3 text-lavender" />
+                            Official Website
+                            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                          </a>
                         )}
-                      </button>
+
+                        {showPastedUrl && (
+                          <a
+                            href={showPastedUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title={showPastedUrl}
+                            className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-2.5 py-1 text-[10px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft"
+                          >
+                            <Link2 className="h-3 w-3" />
+                            {getSourceLinkLabel(showPastedUrl)}
+                            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                          </a>
+                        )}
+                      </div>
+
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-lavender-700 opacity-80 transition group-hover:translate-x-0.5 group-hover:opacity-100">
+                        Details &amp; notes
+                        <ArrowRight className="h-3 w-3" />
+                      </span>
                     </div>
                   );
                 })()}

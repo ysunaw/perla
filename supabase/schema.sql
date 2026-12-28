@@ -47,6 +47,8 @@ create table if not exists public.travel_projects (
   timely_events jsonb,
   recommendations jsonb,
   canvas jsonb,
+  google_map_url text,
+  agent_messages jsonb not null default '[]'::jsonb,
   is_public boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

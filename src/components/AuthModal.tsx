@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Database,
+  Edit3,
   Loader2,
   LogIn,
   LogOut,
@@ -17,7 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { CustomPlace, DatabaseBackendKind } from "@/types/perla";
-import { geocodePlaceName } from "@/lib/urlResolver";
+import { searchPlacesApi } from "@/lib/apiClient";
 
 interface AuthModalProps {
   open: boolean;
@@ -37,7 +39,7 @@ const BACKEND_LABELS: Record<
   },
   "server-db": {
     label: "Server Database",
-    desc: "Persistent disk database (data/perla-db.json) with salted scrypt auth",
+    desc: "Persistent disk database with salted scrypt auth & REST API",
   },
   "browser-vault": {
     label: "Account Vault",
@@ -67,10 +69,12 @@ export function AuthModal({
     user,
     backend,
     syncing,
+    syncError,
     customPlaces,
     signIn,
     signUp,
     signOut,
+    updateProfile,
     addCustomPlace,
     deleteCustomPlace,
   } = useAuth();
@@ -81,6 +85,12 @@ export function AuthModal({
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Inline profile name editor state
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileNameDraft, setProfileNameDraft] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
   // Add custom place form state
   const [showAddPlace, setShowAddPlace] = useState(false);
@@ -114,15 +124,37 @@ export function AuthModal({
     }
   };
 
+  const handleSaveProfileName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = profileNameDraft.trim();
+    if (!cleaned || savingProfile) return;
+    setSavingProfile(true);
+    setProfileMsg(null);
+    try {
+      await updateProfile({ displayName: cleaned });
+      setEditingProfile(false);
+      setProfileMsg("Display name updated.");
+      window.setTimeout(() => setProfileMsg(null), 2400);
+    } catch (err) {
+      setProfileMsg(
+        err instanceof Error ? err.message : "Could not update profile."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   const handleAddCustomPlace = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!placeName.trim() || savingPlace) return;
     setSavingPlace(true);
     try {
-      const geo = await geocodePlaceName(
+      const matches = await searchPlacesApi(
         placeName.trim(),
-        placeCity.trim() || undefined
+        placeCity.trim() || undefined,
+        1
       );
+      const geo = matches[0] || null;
       addCustomPlace({
         name: placeName.trim(),
         city: placeCity.trim() || geo?.neighborhood || "Custom",
@@ -331,11 +363,38 @@ export function AuthModal({
               {/* Signed-In Status & DB Summary */}
               <div className="rounded-2xl border border-lilac-200 bg-paper-cream p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-plum">{user.email}</p>
-                    <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-matcha-ink">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-xs font-semibold text-plum">
+                        {user.email}
+                      </p>
+                      {!editingProfile && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileNameDraft(user.displayName);
+                            setEditingProfile(true);
+                            setProfileMsg(null);
+                          }}
+                          title="Edit display name"
+                          className="inline-flex items-center gap-0.5 rounded-full border border-lilac-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-plum-600 transition hover:border-lavender hover:text-plum"
+                        >
+                          <Edit3 className="h-2.5 w-2.5" />
+                          Rename
+                        </button>
+                      )}
+                    </div>
+                    <p
+                      className={`mt-0.5 inline-flex items-center gap-1 text-[11px] ${
+                        syncError ? "text-rose-ink" : "text-matcha-ink"
+                      }`}
+                    >
                       <CheckCircle2 className="h-3 w-3" />
-                      {syncing ? "Syncing changes…" : `Synced · ${backendMeta.label}`}
+                      {syncError
+                        ? syncError
+                        : syncing
+                          ? "Syncing changes…"
+                          : `Synced · ${backendMeta.label}`}
                     </p>
                   </div>
                   <button
@@ -350,6 +409,47 @@ export function AuthModal({
                     Sign Out
                   </button>
                 </div>
+
+                {editingProfile && (
+                  <form
+                    onSubmit={handleSaveProfileName}
+                    className="mt-2.5 flex items-center gap-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={profileNameDraft}
+                      onChange={(e) => setProfileNameDraft(e.target.value)}
+                      placeholder="Display name"
+                      maxLength={60}
+                      className="flex-1 rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingProfile || !profileNameDraft.trim()}
+                      className="inline-flex items-center gap-1 rounded-full bg-lavender px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-lavender-700 disabled:opacity-50"
+                    >
+                      {savingProfile ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Check className="h-3 w-3" />
+                      )}
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProfile(false)}
+                      className="rounded-full px-2 py-1 text-[11px] text-plum-600 hover:bg-white"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                )}
+
+                {profileMsg && (
+                  <p className="mt-1.5 text-[11px] font-medium text-lavender-700">
+                    {profileMsg}
+                  </p>
+                )}
 
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   <div className="rounded-xl border border-lilac-200 bg-white px-3 py-2">

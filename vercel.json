@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["iad1"],
+  "functions": {
+    "src/app/api/agent/route.ts": { "maxDuration": 60 },
+    "src/app/api/extract/route.ts": { "maxDuration": 60 },
+    "src/app/api/itinerary/route.ts": { "maxDuration": 60 },
+    "src/app/api/recommend/route.ts": { "maxDuration": 60 },
+    "src/app/api/events/route.ts": { "maxDuration": 60 },
+    "src/app/api/pearl-insights/route.ts": { "maxDuration": 60 }
+  }
+}

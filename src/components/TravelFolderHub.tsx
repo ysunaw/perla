@@ -7,8 +7,6 @@ import {
   ArrowUpRight,
   BedDouble,
   Calendar,
-  Cloud,
-  Download,
   Edit3,
   FolderHeart,
   HelpCircle,
@@ -17,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   User,
@@ -31,7 +30,6 @@ import {
   Y2KStarSticker,
 } from "./Y2KStickers";
 import { ProjectFormModal } from "./ProjectFormModal";
-import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
 import { ExportTripModal } from "./ExportTripModal";
 import { LaunchIntroPage } from "./LaunchIntroPage";
 import { AuthModal } from "./AuthModal";
@@ -55,6 +53,7 @@ export function TravelFolderHub() {
     projects,
     createProject,
     updateProjectBrief,
+    addPearlToProject,
     deleteProject,
     resetAllProjects,
     importProjects,
@@ -63,7 +62,6 @@ export function TravelFolderHub() {
 
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [geminiModalOpen, setGeminiModalOpen] = useState(false);
   const [geminiConnected, setGeminiConnected] = useState(false);
@@ -82,8 +80,13 @@ export function TravelFolderHub() {
       })
       .catch(() => {});
   }, []);
-  const [exportProject, setExportProject] = useState<TravelProject | null>(
-    null
+  const [shareExportProjectId, setShareExportProjectId] = useState<
+    string | null
+  >(null);
+  const [shareExportOpen, setShareExportOpen] = useState(false);
+  const shareExportProject = useMemo(
+    () => projects.find((p) => p.id === shareExportProjectId) || null,
+    [projects, shareExportProjectId]
   );
   const [editingProject, setEditingProject] = useState<TravelProject | null>(
     null
@@ -156,8 +159,14 @@ export function TravelFolderHub() {
   };
 
   const handleSubmitModal = (values: CreateProjectInput) => {
+    const { initialPearls, ...briefValues } = values;
     if (editingProject) {
-      updateProjectBrief(editingProject.id, values);
+      updateProjectBrief(editingProject.id, briefValues);
+      if (initialPearls && initialPearls.length > 0) {
+        for (const pearl of initialPearls) {
+          addPearlToProject(editingProject.id, pearl);
+        }
+      }
       setModalOpen(false);
       setEditingProject(null);
     } else {
@@ -281,17 +290,6 @@ export function TravelFolderHub() {
             >
               <HelpCircle className="h-3.5 w-3.5 text-lavender" />
               <span className="hidden sm:inline">Guide</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSyncModalOpen(true)}
-              aria-label="Share trip folders"
-              title="Share & collaborate on trip folders"
-              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-full border border-lilac-300 bg-white text-xs font-bold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-100 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
-            >
-              <Cloud className="h-3.5 w-3.5 text-lavender" />
-              <span className="hidden sm:inline">Share</span>
             </button>
 
             <div className="relative">
@@ -490,13 +488,14 @@ export function TravelFolderHub() {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        setExportProject(project);
+                        setShareExportProjectId(project.id);
+                        setShareExportOpen(true);
                       }}
-                      aria-label={`Export ${project.name}`}
-                      title="Export to Google Maps, Notion Markdown, or PDF"
+                      aria-label={`Share, import, or export ${project.name}`}
+                      title="Share, import, or export this trip"
                       className="rounded-xl border border-lilac-200 bg-white p-1.5 text-plum-600 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Share2 className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
@@ -684,27 +683,25 @@ export function TravelFolderHub() {
         onSubmit={handleSubmitModal}
       />
 
-      <WorkspaceSyncModal
-        open={syncModalOpen}
+      <ExportTripModal
+        open={shareExportOpen}
+        project={shareExportProject}
         projects={projects}
-        onClose={() => setSyncModalOpen(false)}
+        initialTab="share"
+        onClose={() => {
+          setShareExportOpen(false);
+          setShareExportProjectId(null);
+        }}
         onImportProjects={importProjects}
         onProjectUpdated={upsertProject}
-      />
-
-      <ExportTripModal
-        open={Boolean(exportProject)}
-        project={exportProject}
-        onClose={() => setExportProject(null)}
         onSaveGoogleMapUrl={(url) => {
-          if (!exportProject) return;
+          if (!shareExportProject) return;
           const updated = {
-            ...exportProject,
+            ...shareExportProject,
             googleMapUrl: url || undefined,
             updatedAt: new Date().toISOString(),
           };
           upsertProject(updated, false);
-          setExportProject(updated);
         }}
       />
 

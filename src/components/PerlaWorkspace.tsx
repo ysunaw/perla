@@ -10,9 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Cloud,
   Compass,
-  Download,
   Edit3,
   ExternalLink,
   FolderHeart,
@@ -21,6 +19,7 @@ import {
   MapPin,
   NotebookPen,
   Route,
+  Share2,
   Sparkles,
   User,
 } from "lucide-react";
@@ -34,8 +33,7 @@ import { ItineraryTab } from "./ItineraryTab";
 import { HiddenPearlsTab } from "./HiddenPearlsTab";
 import { CanvasTab } from "./CanvasTab";
 import { ProjectFormModal } from "./ProjectFormModal";
-import { WorkspaceSyncModal } from "./WorkspaceSyncModal";
-import { ExportTripModal } from "./ExportTripModal";
+import { ExportTripModal, TripTransferTab } from "./ExportTripModal";
 import { HoveringTravelAgent } from "./HoveringTravelAgent";
 import { DateRangePicker } from "./DateRangePicker";
 import { AuthModal } from "./AuthModal";
@@ -61,16 +59,20 @@ import {
   ItineraryStop,
   Pearl,
   PROJECT_ACCENTS,
-  ProjectAccent,
   TimelyEvent,
 } from "@/types/perla";
 
 interface PerlaWorkspaceProps {
   projectId: string;
   shareCode?: string | null;
+  initialPearlId?: string | null;
 }
 
-export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
+export function PerlaWorkspace({
+  projectId,
+  shareCode,
+  initialPearlId,
+}: PerlaWorkspaceProps) {
   const router = useRouter();
   const { user } = useAuth();
   const {
@@ -88,6 +90,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
     saveHiddenPearlToProject,
     setProjectHotel,
     updateProjectCanvas,
+    updateProjectAgentMessages,
     importProjects,
     upsertProject,
   } = useTravelProjects();
@@ -108,6 +111,9 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
   const [joinSharedError, setJoinSharedError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("pearls");
+  const [openPearlId, setOpenPearlId] = useState<string | null>(
+    initialPearlId || null
+  );
   const [mobileView, setMobileView] = useState<"plan" | "map">("plan");
   const [selectedDay, setSelectedDay] = useState<number | "all">("all");
   const [focusTarget, setFocusTarget] = useState<MapFocusTarget | null>(null);
@@ -115,8 +121,9 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
   const [briefExpanded, setBriefExpanded] = useState(false);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [syncModalOpen, setSyncModalOpen] = useState(false);
-  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [shareExportOpen, setShareExportOpen] = useState(false);
+  const [shareExportTab, setShareExportTab] =
+    useState<TripTransferTab>("share");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [geminiModalOpen, setGeminiModalOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -192,7 +199,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
     let cancelled = false;
 
     const pullLatest = async () => {
-      const remote = await fetchCollaborativeFolder(activeShareId);
+      const remote = await fetchCollaborativeFolder(activeShareId, activeVersion);
       if (cancelled || !remote) return;
       if ((remote.version || 0) > activeVersion) {
         upsertProject(remote, true);
@@ -223,6 +230,36 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
       nonce: Date.now(),
     });
   }, []);
+
+  const handleOpenPearlDetail = useCallback(
+    (pearl: Pearl | null) => {
+      const nextId = pearl?.id || null;
+      setOpenPearlId(nextId);
+      if (pearl) {
+        setActiveTab("pearls");
+        setMobileView("plan");
+        handleSelectPearl(pearl);
+      }
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        if (nextId) {
+          url.searchParams.set("pearl", nextId);
+        } else {
+          url.searchParams.delete("pearl");
+        }
+        window.history.replaceState({}, "", url.toString());
+      }
+    },
+    [handleSelectPearl]
+  );
+
+  // Clear openPearlId if switching to a different trip
+  useEffect(() => {
+    if (!project) return;
+    if (openPearlId && !project.pearls.some((p) => p.id === openPearlId)) {
+      setOpenPearlId(null);
+    }
+  }, [project, openPearlId]);
 
   const handleFocusStop = useCallback(
     (dayNumber: number, stop: ItineraryStop, idx: number) => {
@@ -352,23 +389,35 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
 
   const handleUpdateBrief = (values: CreateProjectInput) => {
     if (!project) return;
+    const { initialPearls, ...briefValues } = values;
     const prevHotelKey = project.hotel
       ? `${project.hotel.name}|${project.hotel.lat}|${project.hotel.lng}`
       : "";
-    const nextHotel = values.hotel || null;
+    const nextHotel = briefValues.hotel || null;
     const nextHotelKey = nextHotel
       ? `${nextHotel.name}|${nextHotel.lat}|${nextHotel.lng}`
       : "";
 
-    updateProjectBrief(project.id, values);
+    updateProjectBrief(project.id, briefValues);
+    if (initialPearls && initialPearls.length > 0) {
+      for (const pearl of initialPearls) {
+        addPearlToProject(project.id, pearl);
+      }
+    }
     setEditModalOpen(false);
 
     if (prevHotelKey !== nextHotelKey) {
-      syncWorkspaceToHotel(nextHotel, values);
+      syncWorkspaceToHotel(nextHotel, briefValues);
       showToast(
         nextHotel
           ? `Pinned ${nextHotel.name} — updated routes & nearby picks`
           : "Cleared hotel base & updated routes"
+      );
+    } else if (initialPearls && initialPearls.length > 0) {
+      showToast(
+        `Updated trip & pinned ${initialPearls.length} new pearl${
+          initialPearls.length === 1 ? "" : "s"
+        }`
       );
     } else {
       showToast("Updated trip brief & dates");
@@ -495,25 +544,18 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
 
             <button
               type="button"
-              onClick={() => setExportModalOpen(true)}
-              title="Export to Google Maps, Markdown, or PDF"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-2 py-1 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 sm:px-2.5"
-            >
-              <Download className="h-3 w-3 text-lavender" />
-              <span className="hidden sm:inline">Export</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSyncModalOpen(true)}
-              title="Share Trip ID & collaborate together"
+              onClick={() => {
+                setShareExportTab("share");
+                setShareExportOpen(true);
+              }}
+              title="Share, import, or export this trip"
               className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold transition sm:px-2.5 ${
                 activeProject.collaborationEnabled
                   ? "border-matcha-ink/25 bg-matcha-soft/80 text-matcha-ink hover:bg-matcha-soft"
                   : "border-lilac-200 bg-white text-plum-700 hover:border-lavender hover:bg-lilac-100"
               }`}
             >
-              <Cloud className="h-3 w-3 text-lavender" />
+              <Share2 className="h-3 w-3 text-lavender" />
               <span className="hidden sm:inline">
                 {activeProject.collaborationEnabled
                   ? `Shared (${Math.max(1, activeProject.collaborators?.length || 1)})`
@@ -572,14 +614,8 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
         <header className="border-b border-lilac-200/80 bg-white/95 px-4 py-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-3">
-              {/* Unique Per-Trip Postage Stamp Icon (updates with each folder & stamp choice) */}
-              <button
-                type="button"
-                onClick={() => setEditModalOpen(true)}
-                title="Change city stamp, color theme, or trip brief"
-                aria-label={`Change ${activeProject.name} city stamp`}
-                className="perla-stamp group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl p-1.5 transition-transform duration-200 hover:-rotate-3 hover:scale-105"
-              >
+              {/* Unique Per-Trip Postage Stamp Icon */}
+              <span className="perla-stamp relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl p-1.5">
                 <CityStampIcon
                   stamp={activeProject.emoji}
                   destination={activeProject.destination}
@@ -588,9 +624,9 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
                 />
                 <Y2KSparkleSticker
                   size={16}
-                  className="absolute -right-1.5 -top-1.5 rotate-12 transition-transform group-hover:scale-110"
+                  className="absolute -right-1.5 -top-1.5 rotate-12"
                 />
-              </button>
+              </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="truncate font-display text-[26px] font-normal leading-tight tracking-tight text-plum">
@@ -626,43 +662,6 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
                       }`}
                     />
                   </button>
-
-                  {/* Quick Folder Color Theme Dots */}
-                  <div
-                    role="group"
-                    aria-label="Folder color theme"
-                    className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50/80 px-2 py-1"
-                  >
-                    {(Object.keys(PROJECT_ACCENTS) as ProjectAccent[]).map(
-                      (key) => {
-                        const swatch = PROJECT_ACCENTS[key];
-                        const isSelected = activeProject.accent === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => {
-                              if (activeProject.accent === key) return;
-                              updateProjectBrief(activeProject.id, {
-                                accent: key,
-                              });
-                              showToast(`Color theme: ${swatch.label}`);
-                            }}
-                            title={`Switch folder color to ${swatch.label}`}
-                            aria-label={`Switch folder color to ${swatch.label}`}
-                            aria-pressed={isSelected}
-                            className={`h-3.5 w-3.5 rounded-full transition-transform ${
-                              swatch.bg
-                            } ${
-                              isSelected
-                                ? "scale-110 ring-2 ring-plum/50 ring-offset-1 ring-offset-white"
-                                : "opacity-75 hover:scale-110 hover:opacity-100"
-                            }`}
-                          />
-                        );
-                      }
-                    )}
-                  </div>
                 </div>
               </div>
             </div>
@@ -671,10 +670,12 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               <button
                 type="button"
                 onClick={() => setEditModalOpen(true)}
-                title="Edit trip brief, hotel & dates"
-                className="rounded-xl border border-lilac-200 bg-lilac-50 p-1.5 text-plum-600 transition hover:border-lilac-300 hover:bg-lilac-100 hover:text-plum"
+                aria-label="Edit trip details and color theme"
+                title="Edit trip brief, color theme, hotel & dates"
+                className="inline-flex items-center gap-1 rounded-xl border border-lilac-200 bg-lilac-50 px-2.5 py-1.5 text-[11px] font-semibold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 hover:text-plum"
               >
-                <Edit3 className="h-3.5 w-3.5" />
+                <Edit3 className="h-3 w-3 text-lavender" />
+                <span>Edit</span>
               </button>
               <button
                 type="button"
@@ -898,19 +899,23 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
               selectedPearlId={
                 focusTarget?.kind === "pearl" ? focusTarget.id : null
               }
+              activePearlId={openPearlId}
               canResetSeed={canResetSeed}
               onSelectPearl={handleSelectPearl}
+              onOpenPearlDetail={handleOpenPearlDetail}
               onAddPearl={(pearl) => addPearlToProject(activeProject.id, pearl)}
               onUpdatePearl={(pearlId, patch) =>
                 updatePearlInProject(activeProject.id, pearlId, patch)
               }
-              onDeletePearl={(pearlId) =>
-                deletePearlFromProject(activeProject.id, pearlId)
-              }
+              onDeletePearl={(pearlId) => {
+                deletePearlFromProject(activeProject.id, pearlId);
+                if (openPearlId === pearlId) handleOpenPearlDetail(null);
+              }}
               onResetSeed={() => {
                 resetProjectPearls(activeProject.id);
                 setSelectedDay("all");
                 setFocusTarget(null);
+                handleOpenPearlDetail(null);
                 showToast(`Restored ${activeProject.name} starter pearls`);
               }}
               onAiModeDetected={setAiMode}
@@ -958,6 +963,7 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
           {activeTab === "canvas" && (
             <CanvasTab
               projectBrief={projectBrief}
+              pearls={activeProject.pearls}
               canvas={activeProject.canvas}
               onChangeCanvas={(nextCanvas) =>
                 updateProjectCanvas(activeProject.id, nextCanvas)
@@ -1012,16 +1018,26 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             focusTarget={focusTarget}
             accentHex={accentStyle.hex}
             onSelectPearl={handleSelectPearl}
+            onOpenPearlDetail={(pearl) => {
+              setActiveTab("pearls");
+              setMobileView("plan");
+              handleOpenPearlDetail(pearl);
+            }}
             onSaveHiddenPearl={handleSaveHidden}
             onSaveTimelyEvent={handleSaveEvent}
           />
 
-          {/* Hovering Perla Assistant docked on right side of map (hidden on mobile) */}
+          {/* Slim vertical perla assistant ribbon docked on top-right of map */}
           <HoveringTravelAgent
+            projectId={activeProject.id}
             projectBrief={projectBrief}
             pearls={activeProject.pearls}
+            savedMessages={activeProject.agentMessages}
+            onMessagesChange={(nextMsgs) =>
+              updateProjectAgentMessages(activeProject.id, nextMsgs)
+            }
             onAddPearl={(pearl) =>
-              addPearlToProject(activeProject.id, pearl, "Perla Assistant")
+              addPearlToProject(activeProject.id, pearl, "perla assistant")
             }
             onSelectPearl={handleSelectPearl}
             onSetHotel={handleSetHotelFromAgent}
@@ -1133,22 +1149,17 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
         onSubmit={handleUpdateBrief}
       />
 
-      <WorkspaceSyncModal
-        open={syncModalOpen}
+      <ExportTripModal
+        open={shareExportOpen}
+        project={activeProject}
         projects={projects}
-        activeProject={activeProject}
-        onClose={() => setSyncModalOpen(false)}
+        initialTab={shareExportTab}
+        onClose={() => setShareExportOpen(false)}
         onImportProjects={(incoming) => {
           importProjects(incoming);
           showToast(`Imported ${incoming.length} travel folder(s)`);
         }}
         onProjectUpdated={upsertProject}
-      />
-
-      <ExportTripModal
-        open={exportModalOpen}
-        project={activeProject}
-        onClose={() => setExportModalOpen(false)}
         onSaveGoogleMapUrl={(url) => {
           upsertProject(
             {
@@ -1159,7 +1170,9 @@ export function PerlaWorkspace({ projectId, shareCode }: PerlaWorkspaceProps) {
             false
           );
           showToast(
-            url ? "Saved Google Map link to this trip" : "Removed saved Google Map link"
+            url
+              ? "Saved Google Map link to this trip"
+              : "Removed saved Google Map link"
           );
         }}
       />

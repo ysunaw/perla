@@ -8,9 +8,16 @@ import { SEED_TRAVEL_PROJECTS } from "@/data/seedProjects";
 function TravelProjectContent() {
   const searchParams = useSearchParams();
   const shareCode = searchParams.get("share");
+  const initialPearlId = searchParams.get("pearl");
   const projectId =
     searchParams.get("id") || (shareCode ? "" : SEED_TRAVEL_PROJECTS[0].id);
-  return <PerlaWorkspace projectId={projectId} shareCode={shareCode} />;
+  return (
+    <PerlaWorkspace
+      projectId={projectId}
+      shareCode={shareCode}
+      initialPearlId={initialPearlId}
+    />
+  );
 }
 
 export default function TravelWorkspacePage() {

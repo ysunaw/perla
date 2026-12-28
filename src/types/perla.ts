@@ -8,6 +8,29 @@ export type PearlCategory =
   | "Nature & Parks"
   | "Shopping & Craft";
 
+export interface PearlNearbyRecommendation {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  category: PearlCategory | string;
+  neighborhood: string;
+  estimatedDurationMins: number;
+  vibeTags: string[];
+  summary: string;
+  whyPairWithThis: string;
+  distanceNote: string;
+  websiteUrl?: string;
+}
+
+export interface PearlInsights {
+  bestMoment: string;
+  insiderTips: string[];
+  nearbyRecommendations: PearlNearbyRecommendation[];
+  generatedAt: string;
+  aiMode: "gemini" | "demo";
+}
+
 export interface Pearl {
   id: string;
   name: string;
@@ -20,6 +43,9 @@ export interface Pearl {
   summary: string;
   sourceNote?: string;
   sourceUrl?: string;
+  websiteUrl?: string;
+  personalNotes?: string;
+  insights?: PearlInsights | null;
   createdAt: string;
 }
 
@@ -104,6 +130,7 @@ export interface HiddenPearl {
   summary: string;
   whyYouWillLoveIt: string;
   alongTheWayNote?: string;
+  websiteUrl?: string;
 }
 
 export interface RecommendationBundle {
@@ -158,10 +185,19 @@ export interface CanvasStickyNote {
   createdAt: string;
 }
 
+export type TravelMode = "walk" | "subway" | "drive";
+
+export interface TransitCanvasNote {
+  preferredMode?: TravelMode;
+  customNote?: string;
+  dismissed?: boolean;
+}
+
 export interface ProjectCanvas {
   content: string;
   paperStyle: CanvasPaperStyle;
   stickyNotes: CanvasStickyNote[];
+  transitNote?: TransitCanvasNote | null;
   updatedAt: string;
 }
 
@@ -182,6 +218,7 @@ export interface TravelProject extends ProjectBrief {
   recommendations: RecommendationBundle | null;
   canvas?: ProjectCanvas | null;
   googleMapUrl?: string;
+  agentMessages?: AgentChatMessage[];
   createdAt: string;
   updatedAt: string;
 }
@@ -205,6 +242,7 @@ export interface AgentSuggestedPearl {
   estimatedDurationMins: number;
   vibeTags: string[];
   summary: string;
+  websiteUrl?: string;
 }
 
 export interface AgentChatMessage {

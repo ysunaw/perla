@@ -4,6 +4,7 @@ import {
   getSharedFolderByCode,
   getUserBySessionToken,
   joinSharedFolder,
+  leaveSharedFolder,
   publishSharedFolder,
   SESSION_COOKIE_NAME,
   updateSharedFolder,
@@ -11,8 +12,10 @@ import {
 import { TravelProject } from "@/types/perla";
 
 /**
- * GET /api/shared?code=PERLA-XXXX-XXXX
+ * GET /api/shared?code=PERLA-XXXX-XXXX&sinceVersion=3
  * Returns the latest live copy of a shared collaborative trip folder.
+ * When `sinceVersion` matches or exceeds the current revision, returns a lightweight
+ * `{ unchanged: true, version }` response to minimize polling bandwidth.
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -32,13 +35,28 @@ export async function GET(request: Request) {
     );
   }
 
-  return NextResponse.json({ project });
+  const sinceRaw = searchParams.get("sinceVersion");
+  const sinceVersion = sinceRaw !== null ? Number(sinceRaw) : NaN;
+  const currentVersion = project.version || 1;
+  if (Number.isFinite(sinceVersion) && currentVersion <= sinceVersion) {
+    return NextResponse.json({
+      unchanged: true,
+      version: currentVersion,
+    });
+  }
+
+  return NextResponse.json({
+    unchanged: false,
+    version: currentVersion,
+    project,
+  });
 }
 
 /**
  * POST /api/shared
  * - action: "publish" -> assigns/persists unique shareId and enables/disables collaboration
  * - action: "join"    -> joins an existing collaborative trip folder by shareId
+ * - action: "leave"   -> removes the signed-in collaborator from a shared trip
  */
 export async function POST(request: Request) {
   const cookieStore = cookies();
@@ -46,7 +64,7 @@ export async function POST(request: Request) {
   const actor = getUserBySessionToken(token);
 
   const body = (await request.json().catch(() => null)) as {
-    action?: "publish" | "join";
+    action?: "publish" | "join" | "leave";
     project?: TravelProject;
     collaborationEnabled?: boolean;
     code?: string;
@@ -55,7 +73,7 @@ export async function POST(request: Request) {
 
   if (!body?.action) {
     return NextResponse.json(
-      { error: "Missing action ('publish' or 'join')." },
+      { error: "Missing action ('publish', 'join', or 'leave')." },
       { status: 400 }
     );
   }
@@ -96,12 +114,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ project: result.project });
   }
 
+  if (body.action === "leave") {
+    if (!actor) {
+      return NextResponse.json(
+        { error: "Sign in to leave a shared trip." },
+        { status: 401 }
+      );
+    }
+    if (!body.code?.trim()) {
+      return NextResponse.json(
+        { error: "Missing shared Trip ID." },
+        { status: 400 }
+      );
+    }
+    const result = leaveSharedFolder({ code: body.code, actor });
+    if ("error" in result) {
+      return NextResponse.json(
+        { error: result.error },
+        { status: result.status }
+      );
+    }
+    return NextResponse.json({ ok: true });
+  }
+
   return NextResponse.json({ error: "Unsupported action." }, { status: 400 });
 }
 
 /**
  * PUT /api/shared
- * Saves collaborative edits (from any collaborator OR Perla Assistant / Gemini API)
+ * Saves collaborative edits (from any collaborator OR perla assistant / Gemini API)
  * to the canonical shared trip folder.
  */
 export async function PUT(request: Request) {

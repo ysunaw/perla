@@ -12,6 +12,7 @@ export const SEED_TOKYO_PEARLS: Pearl[] = [
     vibeTags: ["Craft Coffee", "Minimalist", "Ritual"],
     summary:
       "Intimate cedar-wood tasting bar where lab-coated baristas guide you through rare single-origin roasts from around the world.",
+    websiteUrl: "https://www.koffee-mameya.com/",
     createdAt: "2026-01-01T09:00:00.000Z",
   },
   {
@@ -25,6 +26,7 @@ export const SEED_TOKYO_PEARLS: Pearl[] = [
     vibeTags: ["Kengo Kuma", "Tranquil", "Garden"],
     summary:
       "Bamboo-lined gallery designed by Kengo Kuma housing pre-modern East Asian art, opening onto a mossy hillside garden with teahouses.",
+    websiteUrl: "https://www.nezu-muse.or.jp/en/",
     createdAt: "2026-01-01T09:05:00.000Z",
   },
   {
@@ -64,6 +66,7 @@ export const SEED_TOKYO_PEARLS: Pearl[] = [
     vibeTags: ["Botanical Cocktails", "Intimate", "Late Night"],
     summary:
       "Candlelit apothecary cocktail room specializing in Japanese botanicals, absinthe rituals, and whisper-quiet late-night hospitality.",
+    websiteUrl: "https://small-axe.net/bar-trench/",
     createdAt: "2026-01-01T09:20:00.000Z",
   },
   {

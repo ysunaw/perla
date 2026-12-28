@@ -10,6 +10,8 @@ import {
 } from "@/lib/gemini";
 import { fallbackRecommend } from "@/lib/fallbacks";
 
+export const maxDuration = 60;
+
 const recommendResponseSchema: JsonSchemaObject = {
   type: "object",
   properties: {
@@ -70,6 +72,11 @@ const recommendResponseSchema: JsonSchemaObject = {
             type: "string",
             description:
               "Brief geographic cue showing how it sits right along their walking or transit path (e.g. '3-min detour walking from Omotesando to Aoyama')",
+          },
+          websiteUrl: {
+            type: "string",
+            description:
+              "Official website URL of the place if verified via Google Search (omit if unavailable)",
           },
         },
         required: [

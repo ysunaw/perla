@@ -72,7 +72,36 @@ export class LocalStorageTravelRepository implements TravelFolderRepository {
     try {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        const current = parsed as TravelProject[];
+        const seedWebsites = new Map<string, string>();
+        for (const seedProj of SEED_TRAVEL_PROJECTS) {
+          for (const sp of seedProj.pearls) {
+            if (sp.websiteUrl) seedWebsites.set(sp.id, sp.websiteUrl);
+          }
+        }
+        const BROKEN_SEED_URLS = new Set([
+          "https://store.tsite.jp/daikanyama/english/",
+          "https://www.tokyo-park.or.jp/park/kiyosumi/en/",
+          "https://lxfactory.com/en/",
+          "https://quentincafe.com/",
+          "https://www.ofrparis.com/",
+        ]);
+
+        const hydrateWebsites = (list: TravelProject[]): TravelProject[] =>
+          list.map((proj) => ({
+            ...proj,
+            pearls: proj.pearls.map((p) => {
+              const cleaned =
+                p.websiteUrl && BROKEN_SEED_URLS.has(p.websiteUrl)
+                  ? undefined
+                  : p.websiteUrl;
+              const nextUrl = cleaned || seedWebsites.get(p.id);
+              return nextUrl !== p.websiteUrl
+                ? { ...p, websiteUrl: nextUrl }
+                : p;
+            }),
+          }));
+
+        const current = hydrateWebsites(parsed as TravelProject[]);
         // One-time non-destructive restore of multi-folder demo trips (CDMX, Paris, Seoul, Lisbon, Tokyo)
         if (!safeGetItem(KEYS.restoredDemoV3)) {
           const existingIds = new Set(current.map((p) => p.id));

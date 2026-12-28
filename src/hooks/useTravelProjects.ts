@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  AgentChatMessage,
   generateShareId,
   HiddenPearl,
   HotelStay,
@@ -23,6 +24,7 @@ import { pushCollaborativeUpdate } from "@/lib/collabClient";
 export interface CreateProjectInput extends ProjectBrief {
   accent: ProjectAccent;
   emoji: string;
+  initialPearls?: Omit<Pearl, "id" | "createdAt">[];
 }
 
 function slugify(input: string): string {
@@ -52,6 +54,16 @@ export function useTravelProjects() {
     }
   }, [authLoading, user, accountProjects]);
 
+  const collabTimersRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    const timers = collabTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
+
   const persist = useCallback(
     (
       updater: (prev: TravelProject[]) => TravelProject[],
@@ -69,18 +81,24 @@ export function useTravelProjects() {
           travelRepository.saveProjects(next);
         }
 
-        // If the edited folder has collaboration enabled, push live edits to /api/shared
+        // If the edited folder has collaboration enabled, debounce live edits to /api/shared
         if (!options?.skipCollabPush && options?.changedProjectId) {
           const edited = next.find((p) => p.id === options.changedProjectId);
           if (edited?.collaborationEnabled && edited.shareId) {
-            queueMicrotask(() => {
+            const shareCode = edited.shareId;
+            const editorLabel =
+              options.editorLabel || user?.displayName || "Collaborator";
+            const existingTimer = collabTimersRef.current.get(shareCode);
+            if (existingTimer) window.clearTimeout(existingTimer);
+            const timerId = window.setTimeout(() => {
+              collabTimersRef.current.delete(shareCode);
               pushCollaborativeUpdate({
-                code: edited.shareId!,
+                code: shareCode,
                 project: edited,
-                editorLabel:
-                  options.editorLabel || user?.displayName || "Collaborator",
+                editorLabel,
               }).catch(() => {});
-            });
+            }, 400);
+            collabTimersRef.current.set(shareCode, timerId);
           }
         }
         return next;
@@ -92,6 +110,15 @@ export function useTravelProjects() {
   const createProject = useCallback(
     (input: CreateProjectInput): TravelProject => {
       const now = new Date().toISOString();
+      const seededPearls: Pearl[] = (input.initialPearls || []).map(
+        (p, idx) => ({
+          ...p,
+          id: `pearl-${Date.now()}-${idx}-${Math.random()
+            .toString(36)
+            .slice(2, 6)}`,
+          createdAt: now,
+        })
+      );
       const created: TravelProject = {
         id: slugify(input.name),
         shareId: generateShareId(),
@@ -111,7 +138,7 @@ export function useTravelProjects() {
         instructions: input.instructions.trim(),
         accent: input.accent,
         emoji: input.emoji || "oyster",
-        pearls: [],
+        pearls: seededPearls,
         itinerary: null,
         timelyEvents: null,
         recommendations: null,
@@ -121,7 +148,7 @@ export function useTravelProjects() {
       persist((prev) => [created, ...prev]);
       return created;
     },
-    [persist]
+    [persist, user?.id, user?.displayName]
   );
 
   const updateProjectBrief = useCallback(
@@ -349,6 +376,7 @@ export function useTravelProjects() {
         estimatedDurationMins: hidden.estimatedDurationMins,
         vibeTags: hidden.vibeTags,
         summary: hidden.summary,
+        websiteUrl: hidden.websiteUrl,
         sourceNote: `Discovered along the way — ${hidden.whyYouWillLoveIt}`,
         createdAt: new Date().toISOString(),
       };
@@ -405,6 +433,26 @@ export function useTravelProjects() {
               : proj
           ),
         { changedProjectId: projectId }
+      );
+    },
+    [persist]
+  );
+
+  const updateProjectAgentMessages = useCallback(
+    (projectId: string, messages: AgentChatMessage[]) => {
+      const capped = messages.slice(-30);
+      persist(
+        (prev) =>
+          prev.map((proj) =>
+            proj.id === projectId
+              ? {
+                  ...proj,
+                  agentMessages: capped,
+                  updatedAt: new Date().toISOString(),
+                }
+              : proj
+          ),
+        { changedProjectId: projectId, editorLabel: "perla assistant" }
       );
     },
     [persist]
@@ -479,6 +527,7 @@ export function useTravelProjects() {
     saveHiddenPearlToProject,
     setProjectHotel,
     updateProjectCanvas,
+    updateProjectAgentMessages,
     resetAllProjects,
     importProjects,
     upsertProject,

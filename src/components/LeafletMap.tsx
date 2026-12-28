@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   Marker,
@@ -11,16 +11,24 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import {
-  Check,
+  ArrowUpDown,
+  Car,
   Clock,
-  Code2,
   Compass,
   ExternalLink,
+  Footprints,
+  Globe,
+  Layers,
   Link2,
+  Loader2,
   MapPin,
+  Navigation,
+  NotebookPen,
   Plus,
   Sparkles,
   Ticket,
+  TrainFront,
+  X,
 } from "lucide-react";
 import {
   ActiveTab,
@@ -30,14 +38,23 @@ import {
   ItineraryPlan,
   Pearl,
   TimelyEvent,
+  TravelMode,
 } from "@/types/perla";
 import { formatStopHighlight } from "@/lib/itineraryEditor";
 import {
-  buildPearlEmbedHtml,
   buildSinglePinGoogleMapsUrl,
   extractFirstUrl,
   getSourceLinkLabel,
 } from "@/lib/exportTrip";
+import {
+  buildGoogleMapsDirectionsUrl,
+  DirectionsRouteResult,
+  estimateLegTravel,
+  findNearestStation,
+  getDestinationTransitProfile,
+  TransitStation,
+} from "@/lib/transitGuide";
+import { getDirectionsApi } from "@/lib/apiClient";
 
 export interface MapFocusTarget {
   id: string;
@@ -61,6 +78,7 @@ export interface LeafletMapProps {
   onSelectDay: (day: number | "all") => void;
   focusTarget: MapFocusTarget | null;
   onSelectPearl: (pearl: Pearl) => void;
+  onOpenPearlDetail?: (pearl: Pearl) => void;
   onSaveHiddenPearl: (hidden: HiddenPearl) => void;
   onSaveTimelyEvent: (ev: TimelyEvent) => void;
 }
@@ -269,6 +287,72 @@ function createHiddenPearlIcon(isSelected: boolean): L.DivIcon {
   });
 }
 
+function createStationIcon(station: TransitStation): L.DivIcon {
+  const shortName = station.name.replace(/\s*Sta\.?$/i, "").replace(/\s*Metro$/i, "");
+  const html = `
+    <div style="
+      display:inline-flex;
+      align-items:center;
+      gap:4px;
+      padding:2px 7px 2px 4px;
+      border-radius:9999px;
+      background:rgba(255,253,249,0.94);
+      border:1.5px solid ${station.lineColor};
+      box-shadow:0 3px 10px -2px rgba(38,22,62,0.18);
+      white-space:nowrap;
+      font-family:'Plus Jakarta Sans',system-ui,sans-serif;
+      font-size:10px;
+      font-weight:700;
+      color:#26163E;
+      transform:translate(-50%,-50%);
+    ">
+      <span style="
+        width:14px;
+        height:14px;
+        border-radius:9999px;
+        background:${station.lineColor};
+        color:#FFFFFF;
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        font-size:8.5px;
+        font-weight:800;
+        flex-shrink:0;
+      ">M</span>
+      <span>${shortName}</span>
+    </div>
+  `;
+
+  return L.divIcon({
+    html,
+    className: "perla-marker-wrap",
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
+    popupAnchor: [0, -14],
+  });
+}
+
+function RouteBoundsFitter({
+  polyline,
+}: {
+  polyline: [number, number][] | null;
+}) {
+  const map = useMap();
+  useEffect(() => {
+    if (!polyline || polyline.length < 2) return;
+    try {
+      map.fitBounds(L.latLngBounds(polyline), {
+        padding: [80, 80],
+        maxZoom: 15,
+        animate: true,
+      });
+    } catch {
+      // ignore invalid bounds
+    }
+  }, [polyline, map]);
+  return null;
+}
+
 function MapController({
   focusTarget,
   boundsPoints,
@@ -379,31 +463,130 @@ export default function LeafletMap({
   onSelectDay,
   focusTarget,
   onSelectPearl,
+  onOpenPearlDetail,
   onSaveHiddenPearl,
   onSaveTimelyEvent,
 }: LeafletMapProps) {
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
-  const [copiedPopupEmbedId, setCopiedPopupEmbedId] = React.useState<
-    string | null
-  >(null);
 
-  const handleCopyPopupEmbed = async (pearl: Pearl) => {
-    const pasted = pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
-    const html = buildPearlEmbedHtml({
-      name: pearl.name,
-      lat: pearl.lat,
-      lng: pearl.lng,
-      neighborhood: pearl.neighborhood,
-      sourceUrl: pasted,
+  const transitProfile = useMemo(
+    () => getDestinationTransitProfile(destination, pearls),
+    [destination, pearls]
+  );
+
+  const [mapStyle, setMapStyle] = useState<"voyager" | "paper">("voyager");
+  const [travelMode, setTravelMode] = useState<TravelMode>(
+    transitProfile.recommendedMode
+  );
+  const [showStations, setShowStations] = useState<boolean>(
+    transitProfile.recommendedMode === "subway" &&
+      transitProfile.stations.length > 0
+  );
+  const [navOpen, setNavOpen] = useState(false);
+  const [originId, setOriginId] = useState<string>("");
+  const [destId, setDestId] = useState<string>("");
+  const [activeRoute, setActiveRoute] = useState<DirectionsRouteResult | null>(
+    null
+  );
+  const [loadingRoute, setLoadingRoute] = useState(false);
+
+  // Reset travel mode & station visibility when switching trips
+  useEffect(() => {
+    setTravelMode(transitProfile.recommendedMode);
+    setShowStations(
+      transitProfile.recommendedMode === "subway" &&
+        transitProfile.stations.length > 0
+    );
+    setNavOpen(false);
+    setActiveRoute(null);
+  }, [projectId, transitProfile.recommendedMode, transitProfile.stations.length]);
+
+  const navPoints = useMemo(() => {
+    const pts: {
+      id: string;
+      label: string;
+      lat: number;
+      lng: number;
+      neighborhood?: string;
+    }[] = [];
+    if (hotel) {
+      pts.push({
+        id: "hotel",
+        label: `Hotel · ${hotel.name}`,
+        lat: hotel.lat,
+        lng: hotel.lng,
+        neighborhood: hotel.neighborhood,
+      });
+    }
+    pearls.forEach((p) => {
+      pts.push({
+        id: p.id,
+        label: p.name,
+        lat: p.lat,
+        lng: p.lng,
+        neighborhood: p.neighborhood,
+      });
     });
-    try {
-      await navigator.clipboard.writeText(html);
-      setCopiedPopupEmbedId(pearl.id);
-      window.setTimeout(() => {
-        setCopiedPopupEmbedId((prev) => (prev === pearl.id ? null : prev));
-      }, 2200);
-    } catch {
-      window.prompt("Copy HTML embed code:", html);
+    return pts;
+  }, [hotel, pearls]);
+
+  useEffect(() => {
+    if (navPoints.length === 0) return;
+    if (!originId || !navPoints.some((p) => p.id === originId)) {
+      setOriginId(navPoints[0].id);
+    }
+    if (
+      !destId ||
+      !navPoints.some((p) => p.id === destId) ||
+      destId === originId
+    ) {
+      const nextDest = navPoints.find((p) => p.id !== (originId || navPoints[0].id));
+      if (nextDest) setDestId(nextDest.id);
+    }
+  }, [navPoints, originId, destId]);
+
+  // Fetch real route polyline & timing whenever navigator is open
+  useEffect(() => {
+    if (!navOpen || !originId || !destId || originId === destId) {
+      setActiveRoute(null);
+      return;
+    }
+    const orig = navPoints.find((p) => p.id === originId);
+    const dest = navPoints.find((p) => p.id === destId);
+    if (!orig || !dest) return;
+
+    let cancelled = false;
+    setLoadingRoute(true);
+    getDirectionsApi({
+      origin: { lat: orig.lat, lng: orig.lng, name: orig.label },
+      destination: { lat: dest.lat, lng: dest.lng, name: dest.label },
+      mode: travelMode,
+      city: destination,
+    })
+      .then((res) => {
+        if (!cancelled) setActiveRoute(res.route);
+      })
+      .catch(() => {
+        if (!cancelled) setActiveRoute(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRoute(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navOpen, originId, destId, travelMode, destination, navPoints]);
+
+  const handleRouteToPearl = (pearl: Pearl) => {
+    const fallbackOrigin =
+      hotel
+        ? "hotel"
+        : navPoints.find((p) => p.id !== pearl.id)?.id || navPoints[0]?.id || "";
+    if (fallbackOrigin && fallbackOrigin !== pearl.id) {
+      setOriginId(fallbackOrigin);
+      setDestId(pearl.id);
+      setNavOpen(true);
     }
   };
 
@@ -418,6 +601,32 @@ export default function LeafletMap({
     if (selectedDay === "all") return itinerary.days;
     return itinerary.days.filter((d) => d.dayNumber === selectedDay);
   }, [itinerary, selectedDay]);
+
+  const itineraryModeSummary = useMemo(() => {
+    if (!showItineraryOverlay || visibleDays.length === 0) return null;
+    let totalMins = 0;
+    let totalKm = 0;
+    let legs = 0;
+    visibleDays.forEach((day) => {
+      for (let i = 1; i < day.stops.length; i++) {
+        const leg = estimateLegTravel(
+          day.stops[i - 1],
+          day.stops[i],
+          travelMode,
+          destination
+        );
+        totalMins += leg.durationMins;
+        totalKm += leg.distanceKm;
+        legs += 1;
+      }
+    });
+    if (legs === 0) return null;
+    return {
+      legs,
+      totalMins,
+      totalKm: Number(totalKm.toFixed(1)),
+    };
+  }, [showItineraryOverlay, visibleDays, travelMode, destination]);
 
   const fallbackCenter = useMemo(
     () => getDestinationFallbackCenter(destination),
@@ -466,6 +675,20 @@ export default function LeafletMap({
     showItineraryOverlay,
   ]);
 
+  const hasCartoKey = Boolean(process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim());
+  const cartoKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() || "";
+  const editorialUrl = hasCartoKey
+    ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?api_key=${cartoKey}`
+    : "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}";
+  const paperBaseUrl = hasCartoKey
+    ? `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?api_key=${cartoKey}`
+    : "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
+  const paperRefUrl =
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
+
+  const activeOriginPt = navPoints.find((p) => p.id === originId);
+  const activeDestPt = navPoints.find((p) => p.id === destId);
+
   return (
     <div className="relative h-full w-full">
       <MapContainer
@@ -475,15 +698,41 @@ export default function LeafletMap({
         zoomControl={true}
         className="h-full w-full z-0"
       >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url={
-            process.env.NEXT_PUBLIC_CARTO_API_KEY
-              ? `https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?api_key=${process.env.NEXT_PUBLIC_CARTO_API_KEY}`
-              : "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          }
-          maxZoom={19}
-        />
+        {mapStyle === "voyager" ? (
+          <TileLayer
+            key="editorial-tiles"
+            attribution={
+              hasCartoKey
+                ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                : "Tiles &copy; Esri — World Street &amp; Topo"
+            }
+            url={editorialUrl}
+            {...(hasCartoKey ? { subdomains: "abcd" } : {})}
+            maxZoom={19}
+          />
+        ) : (
+          <>
+            <TileLayer
+              key="paper-base-tiles"
+              attribution={
+                hasCartoKey
+                  ? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                  : "Tiles &copy; Esri — Light Gray Canvas"
+              }
+              url={paperBaseUrl}
+              {...(hasCartoKey ? { subdomains: "abcd" } : {})}
+              maxZoom={16}
+            />
+            {!hasCartoKey && (
+              <TileLayer
+                key="paper-ref-tiles"
+                url={paperRefUrl}
+                maxZoom={16}
+                opacity={0.9}
+              />
+            )}
+          </>
+        )}
 
         <MapController
           focusTarget={focusTarget}
@@ -492,6 +741,8 @@ export default function LeafletMap({
           fitTrigger={fitTrigger}
           markerRefs={markerRefs}
         />
+
+        <RouteBoundsFitter polyline={activeRoute?.polyline || null} />
 
         {/* Hotel / Home Base Medallion (always visible across tabs) */}
         {hotel && (
@@ -600,18 +851,61 @@ export default function LeafletMap({
                     </div>
 
                     {(() => {
+                      const nearSt = findNearestStation(
+                        pearl.lat,
+                        pearl.lng,
+                        destination
+                      );
+                      return nearSt ? (
+                        <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-lilac-200/80 bg-paper-cream px-2.5 py-0.5 text-[10px] font-semibold text-plum-700">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: nearSt.station.lineColor }}
+                          />
+                          <span>
+                            {nearSt.station.name} · {nearSt.walkMins}m walk
+                          </span>
+                        </div>
+                      ) : null;
+                    })()}
+
+                    {(() => {
                       const mapsUrl = buildSinglePinGoogleMapsUrl(
                         pearl.name,
                         pearl.lat,
                         pearl.lng,
                         pearl.neighborhood || destination
                       );
+                      const websiteUrl = pearl.websiteUrl?.trim() || undefined;
                       const pastedUrl =
                         pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
-                      const isCopied = copiedPopupEmbedId === pearl.id;
+                      const showPastedUrl =
+                        pastedUrl && pastedUrl !== websiteUrl
+                          ? pastedUrl
+                          : undefined;
 
                       return (
                         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-lilac-100 pt-2.5">
+                          {onOpenPearlDetail && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPearlDetail(pearl)}
+                              className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-1 text-[10px] font-bold text-white shadow-soft-sm transition hover:bg-lavender-700"
+                            >
+                              <NotebookPen className="h-3 w-3" />
+                              Card &amp; Notes
+                            </button>
+                          )}
+                          {navPoints.length >= 2 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRouteToPearl(pearl)}
+                              className="inline-flex items-center gap-1 rounded-full bg-matcha-soft px-2.5 py-1 text-[10px] font-bold text-matcha-ink transition hover:brightness-95"
+                            >
+                              <Navigation className="h-3 w-3" />
+                              Route Here
+                            </button>
+                          )}
                           <a
                             href={mapsUrl}
                             target="_blank"
@@ -622,39 +916,31 @@ export default function LeafletMap({
                             Google Maps
                             <ExternalLink className="h-2.5 w-2.5 opacity-70" />
                           </a>
-                          {pastedUrl && (
+                          {websiteUrl && (
                             <a
-                              href={pastedUrl}
+                              href={websiteUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={websiteUrl}
+                              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-bold text-plum-700 hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+                            >
+                              <Globe className="h-3 w-3 text-lavender" />
+                              Official Website
+                              <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                            </a>
+                          )}
+                          {showPastedUrl && (
+                            <a
+                              href={showPastedUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 rounded-full bg-rose-soft/75 px-2.5 py-1 text-[10px] font-bold text-rose-ink hover:bg-rose-soft"
                             >
                               <Link2 className="h-3 w-3" />
-                              {getSourceLinkLabel(pastedUrl)}
+                              {getSourceLinkLabel(showPastedUrl)}
                               <ExternalLink className="h-2.5 w-2.5 opacity-70" />
                             </a>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleCopyPopupEmbed(pearl)}
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
-                              isCopied
-                                ? "border-matcha-ink/30 bg-matcha-soft text-matcha-ink"
-                                : "border-lilac-200 bg-white text-plum-600 hover:border-lavender hover:text-plum"
-                            }`}
-                          >
-                            {isCopied ? (
-                              <>
-                                <Check className="h-3 w-3" />
-                                Copied
-                              </>
-                            ) : (
-                              <>
-                                <Code2 className="h-3 w-3 text-lavender" />
-                                Embed
-                              </>
-                            )}
-                          </button>
                         </div>
                       );
                     })()}
@@ -840,8 +1126,94 @@ export default function LeafletMap({
             );
           })}
 
-        {/* Bottom-right floating Fit Map button */}
-        <div className="pointer-events-none absolute bottom-7 right-3 z-[400]">
+        {/* Subway / Metro Station Pills Overlay */}
+        {showStations &&
+          transitProfile.stations.map((station) => (
+            <Marker
+              key={`station-${station.name}`}
+              position={[station.lat, station.lng]}
+              icon={createStationIcon(station)}
+              zIndexOffset={-120}
+            >
+              <Popup>
+                <div className="p-3.5">
+                  <div className="mb-1 flex items-center gap-1.5 pr-5">
+                    <span
+                      className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                      style={{ backgroundColor: station.lineColor }}
+                    >
+                      M
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-plum-600">
+                      Transit Hub
+                    </span>
+                  </div>
+                  <h4 className="font-display text-base font-medium text-plum">
+                    {station.name}
+                  </h4>
+                  <p className="mt-0.5 text-[11px] font-semibold text-plum-600">
+                    {station.line}
+                  </p>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+
+        {/* Live Point-to-Point Navigation Route Polyline */}
+        {activeRoute && activeRoute.polyline.length >= 2 && (
+          <>
+            {/* Soft white halo underneath so route pops clearly over streets */}
+            <Polyline
+              positions={activeRoute.polyline}
+              pathOptions={{
+                color: "#FFFFFF",
+                weight: 9,
+                opacity: 0.9,
+                lineCap: "round",
+                lineJoin: "round",
+              }}
+            />
+            <Polyline
+              positions={activeRoute.polyline}
+              pathOptions={{
+                color:
+                  activeRoute.mode === "subway"
+                    ? activeRoute.transitLineColor || "#7251FF"
+                    : activeRoute.mode === "drive"
+                      ? "#F97E58"
+                      : "#2B9E68",
+                weight: 4.8,
+                opacity: 0.95,
+                dashArray:
+                  activeRoute.mode === "walk"
+                    ? "2 8"
+                    : activeRoute.mode === "subway"
+                      ? "10 6"
+                      : undefined,
+                lineCap: "round",
+                lineJoin: "round",
+              }}
+            />
+          </>
+        )}
+
+        {/* Bottom-right floating Map Style + Fit Map buttons */}
+        <div className="pointer-events-none absolute bottom-7 right-3 z-[400] flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setMapStyle((prev) => (prev === "voyager" ? "paper" : "voyager"))
+            }
+            title={
+              mapStyle === "voyager"
+                ? "Switch to Minimal Paper map style"
+                : "Switch to Pastel Editorial map style"
+            }
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/92 px-3 py-1.5 text-xs font-semibold text-plum shadow-soft backdrop-blur-md transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+          >
+            <Layers className="h-3.5 w-3.5 text-lavender" />
+            <span>{mapStyle === "voyager" ? "Editorial" : "Paper"}</span>
+          </button>
           <FitAllButton
             points={activeBoundsPoints}
             fallbackCenter={fallbackCenter}
@@ -910,6 +1282,235 @@ export default function LeafletMap({
               </span>
             </>
           )}
+        </div>
+      )}
+
+      {/* Bottom-left Walk / Subway / Drive Navigation Dock */}
+      {pearls.length > 0 && (
+        <div className="pointer-events-auto absolute bottom-5 left-3 z-[450] flex flex-col gap-2">
+          {/* Expandable Point-to-Point Route Navigator Drawer */}
+          {navOpen && navPoints.length >= 2 && (
+            <div className="w-[330px] max-w-[calc(100vw-24px)] rounded-2xl border border-lilac-200 bg-paper-cream/96 p-3 shadow-soft backdrop-blur-md">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-plum">
+                  <Navigation className="h-3.5 w-3.5 text-lavender" />
+                  Route Preview ({travelMode === "walk" ? "Walking" : travelMode === "subway" ? "Subway / Transit" : "Driving"})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNavOpen(false);
+                    setActiveRoute(null);
+                  }}
+                  aria-label="Close route navigator"
+                  className="rounded-full p-1 text-plum-500 transition hover:bg-lilac-100 hover:text-plum"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <div className="flex-1 space-y-1.5">
+                  <select
+                    aria-label="Route origin"
+                    value={originId}
+                    onChange={(e) => setOriginId(e.target.value)}
+                    className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-plum focus:border-lavender focus:outline-none"
+                  >
+                    {navPoints.map((pt) => (
+                      <option key={pt.id} value={pt.id}>
+                        From: {pt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Route destination"
+                    value={destId}
+                    onChange={(e) => setDestId(e.target.value)}
+                    className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-plum focus:border-lavender focus:outline-none"
+                  >
+                    {navPoints.map((pt) => (
+                      <option key={pt.id} value={pt.id}>
+                        To: {pt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prevOrig = originId;
+                    setOriginId(destId);
+                    setDestId(prevOrig);
+                  }}
+                  title="Swap origin and destination"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-lilac-200 bg-white text-plum-600 transition hover:border-lavender hover:text-lavender"
+                >
+                  <ArrowUpDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Live Calculated Route Result */}
+              <div className="mt-2.5 rounded-xl border border-lilac-200/80 bg-white px-3 py-2">
+                {loadingRoute ? (
+                  <div className="flex items-center gap-1.5 text-[11px] text-plum-600">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-lavender" />
+                    Calculating {travelMode} route…
+                  </div>
+                ) : activeRoute ? (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-plum">
+                        {activeRoute.summary}
+                      </span>
+                      <span className="rounded-full bg-lilac-100 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-lavender-700">
+                        {activeRoute.provider === "google"
+                          ? "Google"
+                          : activeRoute.provider === "osrm"
+                            ? "Street Route"
+                            : activeRoute.provider === "transit-corridor"
+                              ? "Station Line"
+                              : "Est."}
+                      </span>
+                    </div>
+                    {activeRoute.originStation &&
+                      activeRoute.destinationStation && (
+                        <p className="text-[10.5px] leading-snug text-plum-600">
+                          Walk {activeRoute.walkToStationMins}m →{" "}
+                          <strong className="text-plum">
+                            {activeRoute.originStation.name}
+                          </strong>{" "}
+                          →{" "}
+                          <strong className="text-plum">
+                            {activeRoute.destinationStation.name}
+                          </strong>{" "}
+                          → {activeRoute.walkFromStationMins}m walk
+                        </p>
+                      )}
+                    {activeOriginPt && activeDestPt && (
+                      <div className="flex items-center justify-between border-t border-lilac-100 pt-1.5">
+                        <span className="text-[10px] text-plum-500">
+                          {activeRoute.distanceKm} km actual path
+                        </span>
+                        <a
+                          href={buildGoogleMapsDirectionsUrl(
+                            activeOriginPt,
+                            activeDestPt,
+                            travelMode
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-lavender-700"
+                        >
+                          Google Maps Turn-by-Turn
+                          <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-plum-500">
+                    Choose two different spots to preview the route.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Itinerary Active Mode Travel Summary Pill */}
+          {itineraryModeSummary && !navOpen && (
+            <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-lilac-200 bg-paper-cream/95 px-3 py-1 text-[10.5px] font-semibold text-plum shadow-soft-sm backdrop-blur-md">
+              <span className="text-lavender-700">
+                {selectedDay === "all" ? "Full trip" : `Day ${selectedDay}`}
+              </span>
+              <span className="text-lilac-300">·</span>
+              <span>
+                ~{itineraryModeSummary.totalMins} min ({itineraryModeSummary.totalKm} km) by{" "}
+                {travelMode}
+              </span>
+            </div>
+          )}
+
+          {/* Main Floating Walk / Subway / Drive Bar */}
+          <div className="flex w-fit flex-nowrap items-center gap-1 whitespace-nowrap rounded-full border border-lilac-200 bg-paper-cream/96 p-1 shadow-soft backdrop-blur-md">
+            {(
+              [
+                { id: "walk", label: "Walk", Icon: Footprints },
+                { id: "subway", label: "Subway", Icon: TrainFront },
+                { id: "drive", label: "Drive", Icon: Car },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = travelMode === id;
+              const isBest = transitProfile.recommendedMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setTravelMode(id);
+                    if (id === "subway" && transitProfile.stations.length > 0) {
+                      setShowStations(true);
+                    }
+                  }}
+                  title={
+                    isBest
+                      ? `${label} (Recommended for ${destination})`
+                      : `Navigate by ${label}`
+                  }
+                  className={`relative inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    active
+                      ? "bg-plum text-white shadow-soft-sm"
+                      : "text-plum-700 hover:bg-lilac-100"
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  <span>{label}</span>
+                  {isBest && (
+                    <span
+                      aria-label="Recommended mode"
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        active ? "bg-matcha-accent" : "bg-lavender"
+                      }`}
+                    />
+                  )}
+                </button>
+              );
+            })}
+
+            {transitProfile.stations.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowStations((v) => !v)}
+                title="Toggle nearby subway & rail station pins"
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition ${
+                  showStations
+                    ? "bg-lilac-200/90 text-plum"
+                    : "text-plum-600 hover:bg-lilac-100"
+                }`}
+              >
+                <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-lavender text-[8px] font-bold text-white">
+                  M
+                </span>
+                <span>Stations</span>
+              </button>
+            )}
+
+            {navPoints.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => setNavOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  navOpen
+                    ? "bg-lavender text-white shadow-soft-sm"
+                    : "border border-lilac-200 bg-white text-plum hover:border-lavender hover:text-lavender-700"
+                }`}
+              >
+                <Navigation className="h-3 w-3" />
+                <span>Navigate</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 

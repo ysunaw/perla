@@ -14,6 +14,9 @@ import {
   geocodePlaceName,
   resolvePastedUrl,
 } from "@/lib/urlResolver";
+import { checkRateLimit, getClientIdentifier } from "@/lib/rateLimit";
+
+export const maxDuration = 60;
 
 const extractResponseSchema: JsonSchemaObject = {
   type: "object",
@@ -43,6 +46,11 @@ const extractResponseSchema: JsonSchemaObject = {
       type: "string",
       description: "1-2 editorial sentences describing why the place is special",
     },
+    websiteUrl: {
+      type: "string",
+      description:
+        "Official website URL of this venue if verified via Google Search (omit or empty string if none exists)",
+    },
   },
   required: [
     "name",
@@ -58,6 +66,21 @@ const extractResponseSchema: JsonSchemaObject = {
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit({
+      key: `ai:extract:${getClientIdentifier(request)}`,
+      limit: 30,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many spot extraction requests. Please try again in a few seconds." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json().catch(() => null);
     const parsedReq = ExtractRequestSchema.safeParse(body);
 

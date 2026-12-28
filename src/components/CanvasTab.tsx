@@ -1,26 +1,37 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Car,
   Check,
   CheckSquare,
+  CopyPlus,
+  CreditCard,
+  Footprints,
   Grid,
   NotebookPen,
   Plus,
+  Sparkles,
   Square,
   StickyNote,
+  Ticket,
+  TrainFront,
   Trash2,
 } from "lucide-react";
 import {
   CanvasPaperStyle,
   CanvasStickyNote,
+  Pearl,
   ProjectBrief,
   ProjectCanvas,
   StickyNoteColor,
+  TravelMode,
 } from "@/types/perla";
+import { getDestinationTransitProfile } from "@/lib/transitGuide";
 
 interface CanvasTabProps {
   projectBrief: ProjectBrief;
+  pearls?: Pearl[];
   canvas: ProjectCanvas | null | undefined;
   onChangeCanvas: (next: ProjectCanvas) => void;
 }
@@ -90,8 +101,7 @@ const QUICK_BLOCKS = [
   },
   {
     label: "+ Shopping",
-    snippet:
-      "\n🛍️ Shopping & Souvenir List\n- \n",
+    snippet: "\n🛍️ Shopping & Souvenir List\n- \n",
   },
 ];
 
@@ -100,33 +110,52 @@ function createDefaultCanvas(): ProjectCanvas {
     content: "",
     paperStyle: "lined",
     stickyNotes: [],
+    transitNote: null,
     updatedAt: new Date().toISOString(),
   };
 }
 
 export function CanvasTab({
   projectBrief,
+  pearls = [],
   canvas,
   onChangeCanvas,
 }: CanvasTabProps) {
   const activeCanvas = canvas || createDefaultCanvas();
   const [draftText, setDraftText] = useState(activeCanvas.content);
+  const [transitMemoDraft, setTransitMemoDraft] = useState(
+    activeCanvas.transitNote?.customNote || ""
+  );
   const [newNoteText, setNewNoteText] = useState("");
   const [newNoteColor, setNewNoteColor] = useState<StickyNoteColor>("butter");
   const [justSaved, setJustSaved] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const transitTimerRef = useRef<number | null>(null);
 
-  // Sync draft when switching projects or receiving collaborative updates
+  const transitProfile = useMemo(
+    () => getDestinationTransitProfile(projectBrief.destination, pearls),
+    [projectBrief.destination, pearls]
+  );
+
+  const selectedTransitMode: TravelMode =
+    activeCanvas.transitNote?.preferredMode || transitProfile.recommendedMode;
+
+  // Sync drafts when switching projects or receiving collaborative updates
   useEffect(() => {
     setDraftText(canvas?.content ?? "");
-  }, [projectBrief.name, canvas?.content]);
+    setTransitMemoDraft(canvas?.transitNote?.customNote ?? "");
+  }, [projectBrief.name, canvas?.content, canvas?.transitNote?.customNote]);
 
   const commitCanvas = (patch: Partial<ProjectCanvas>) => {
     const next: ProjectCanvas = {
       content: patch.content ?? draftText,
       paperStyle: patch.paperStyle ?? activeCanvas.paperStyle,
       stickyNotes: patch.stickyNotes ?? activeCanvas.stickyNotes,
+      transitNote:
+        patch.transitNote !== undefined
+          ? patch.transitNote
+          : activeCanvas.transitNote,
       updatedAt: new Date().toISOString(),
     };
     onChangeCanvas(next);
@@ -144,8 +173,37 @@ export function CanvasTab({
     }, 350);
   };
 
+  const handleTransitMemoChange = (nextMemo: string) => {
+    setTransitMemoDraft(nextMemo);
+    if (transitTimerRef.current) {
+      window.clearTimeout(transitTimerRef.current);
+    }
+    transitTimerRef.current = window.setTimeout(() => {
+      commitCanvas({
+        transitNote: {
+          ...activeCanvas.transitNote,
+          preferredMode: selectedTransitMode,
+          customNote: nextMemo,
+        },
+      });
+    }, 350);
+  };
+
+  const handleTransitModeSelect = (mode: TravelMode) => {
+    commitCanvas({
+      transitNote: {
+        ...activeCanvas.transitNote,
+        preferredMode: mode,
+        customNote: transitMemoDraft,
+      },
+    });
+  };
+
   const handleInsertSnippet = (snippet: string) => {
-    const prefix = draftText.trim().length === 0 ? snippet.trimStart() : `${draftText.trimEnd()}\n${snippet}`;
+    const prefix =
+      draftText.trim().length === 0
+        ? snippet.trimStart()
+        : `${draftText.trimEnd()}\n${snippet}`;
     setDraftText(prefix);
     commitCanvas({ content: prefix });
     window.setTimeout(() => {
@@ -157,12 +215,28 @@ export function CanvasTab({
     }, 20);
   };
 
+  const handleCopyTransitToNotebook = () => {
+    const snippet = [
+      `🎫 Getting Around ${projectBrief.destination} (${transitProfile.modeLabel})`,
+      `- Transit Pass: ${transitProfile.passCardName}`,
+      `- System: ${transitProfile.transitSystemName}`,
+      ...transitProfile.tips.map((t) => `- ${t}`),
+      ...(transitMemoDraft.trim()
+        ? [`- My note: ${transitMemoDraft.trim()}`]
+        : []),
+      "",
+    ].join("\n");
+    handleInsertSnippet(snippet);
+  };
+
   const handleAddSticky = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newNoteText.trim();
     if (!trimmed) return;
     const note: CanvasStickyNote = {
-      id: `sticky-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      id: `sticky-${Date.now().toString(36)}-${Math.random()
+        .toString(36)
+        .slice(2, 5)}`,
       text: trimmed,
       color: newNoteColor,
       done: false,
@@ -205,7 +279,7 @@ export function CanvasTab({
             <span>Trip Canvas</span>
           </h2>
           <p className="text-[11px] text-plum-600">
-            Freeform notebook for flights, packing, bookings &amp; side thoughts.
+            Freeform notebook, transit pass stub &amp; sticky scraps.
           </p>
         </div>
 
@@ -234,6 +308,192 @@ export function CanvasTab({
           })}
         </div>
       </div>
+
+      {/* Cute Perforated Vintage Transit Pass Stub (Suggested Transportation Journaling Card) */}
+      <section
+        aria-label="Suggested Transportation Pass"
+        className="perla-transit-ticket relative overflow-hidden rounded-3xl border border-lilac-200/90"
+      >
+        {/* Decorative Washi Tape holding the ticket stub */}
+        <span
+          aria-hidden="true"
+          className="perla-washi-butter pointer-events-none absolute -top-2 right-12 z-10 h-4 w-16 rotate-2 rounded-sm"
+        />
+
+        {/* Scalloped half-circle ticket punch notches on left & right */}
+        <span aria-hidden="true" className="perla-ticket-notch-l" />
+        <span aria-hidden="true" className="perla-ticket-notch-r" />
+
+        {/* Upper Ticket Header */}
+        <div className="relative px-4 pt-3.5 pb-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-plum px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-white">
+                  <Ticket className="h-2.5 w-2.5 text-butter-accent" />
+                  {transitProfile.cityCode} · TRANSIT PASS
+                </span>
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-matcha-soft px-2 py-0.5 text-[10px] font-semibold text-matcha-ink">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  Suggested
+                </span>
+              </div>
+              <h3 className="mt-1.5 font-display text-[20px] font-normal leading-tight text-plum">
+                Getting Around {projectBrief.destination.split(",")[0]}
+              </h3>
+            </div>
+
+            {/* Tilted Circular Ink Postmark Stamp */}
+            <div
+              aria-hidden="true"
+              className="perla-postmark flex h-12 w-12 shrink-0 -rotate-6 flex-col items-center justify-center rounded-full bg-white/80 text-center"
+            >
+              <span className="font-mono text-[7.5px] font-bold uppercase tracking-tight text-lavender-700">
+                BEST MODE
+              </span>
+              <span className="font-display text-[11px] font-semibold leading-none text-plum">
+                {transitProfile.recommendedMode === "subway"
+                  ? "Metro"
+                  : transitProfile.recommendedMode === "drive"
+                    ? "Drive"
+                    : "Walk"}
+              </span>
+            </div>
+          </div>
+
+          <p className="mt-1.5 text-[11.5px] leading-relaxed text-plum-700">
+            {transitProfile.vibeHeadline}
+          </p>
+
+          {/* Compact Pass Card & Mode Selector Row */}
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-lilac-200/80 bg-white/90 px-2.5 py-1 text-[10.5px] font-semibold text-plum shadow-soft-sm">
+              <CreditCard className="h-3.5 w-3.5 text-lavender" />
+              <span>{transitProfile.passCardName}</span>
+            </div>
+
+            {/* Mode Preference Toggle on the Ticket */}
+            <div className="inline-flex items-center gap-0.5 rounded-full border border-lilac-200 bg-white/85 p-0.5">
+              {(
+                [
+                  { id: "walk", label: "Walk", Icon: Footprints },
+                  { id: "subway", label: "Subway", Icon: TrainFront },
+                  { id: "drive", label: "Drive", Icon: Car },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = selectedTransitMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleTransitModeSelect(id)}
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition ${
+                      active
+                        ? "bg-lavender text-white"
+                        : "text-plum-600 hover:bg-lilac-100"
+                    }`}
+                  >
+                    <Icon className="h-2.5 w-2.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Perforated Dashed Ticket Tear Line */}
+        <div className="mx-3 border-t-2 border-dashed border-lilac-300/80" />
+
+        {/* Lower Ticket Stub: Station Clusters + Local Tips + Personal Jot Field */}
+        <div className="space-y-2.5 px-4 pt-3 pb-3.5">
+          {transitProfile.corridors.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {transitProfile.corridors.slice(0, 3).map((corridor) => (
+                <span
+                  key={corridor.name}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200/80 bg-white/90 px-2.5 py-0.5 text-[10px] font-medium text-plum-700"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: corridor.lineColor }}
+                  />
+                  <strong className="font-semibold text-plum">
+                    {corridor.line}:
+                  </strong>{" "}
+                  {corridor.stations.slice(0, 3).join(" ↔ ")}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <ul className="space-y-1 text-[11px] leading-snug text-plum-700">
+            {transitProfile.tips.map((tip, i) => (
+              <li key={i} className="flex items-start gap-1.5">
+                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-lavender" />
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
+
+          {/* Handwritten Personal Transit Note Strip on the Stub */}
+          <div className="rounded-2xl border border-lilac-200/80 bg-white/85 px-3 py-2">
+            <label
+              htmlFor="canvas-transit-memo"
+              className="mb-0.5 block font-mono text-[9.5px] font-semibold uppercase tracking-wider text-plum-500"
+            >
+              My Ticket Memo (Pass #, Exit, Parking or Airport Train)
+            </label>
+            <input
+              id="canvas-transit-memo"
+              type="text"
+              value={transitMemoDraft}
+              onChange={(e) => handleTransitMemoChange(e.target.value)}
+              onBlur={() =>
+                commitCanvas({
+                  transitNote: {
+                    ...activeCanvas.transitNote,
+                    preferredMode: selectedTransitMode,
+                    customNote: transitMemoDraft,
+                  },
+                })
+              }
+              placeholder={`e.g. Load ${transitProfile.passCardName.split(" ")[0]} at airport, hotel is Exit B2…`}
+              className="w-full bg-transparent text-xs text-plum placeholder:italic placeholder:text-plum-400 focus:outline-none"
+            />
+          </div>
+
+          {/* Ticket Footer: Faux Serial Barcode + Copy to Notebook */}
+          <div className="flex items-center justify-between pt-0.5">
+            <div className="flex items-center gap-1.5">
+              <div
+                aria-hidden="true"
+                className="flex h-3.5 items-stretch gap-[1.5px] opacity-45"
+              >
+                {[2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 2, 1].map((w, idx) => (
+                  <span
+                    key={idx}
+                    className="bg-plum"
+                    style={{ width: `${w}px` }}
+                  />
+                ))}
+              </div>
+              <span className="font-mono text-[9px] tracking-widest text-plum-500">
+                PERLA-{transitProfile.cityCode}-01
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleCopyTransitToNotebook}
+              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+            >
+              <CopyPlus className="h-3 w-3 text-lavender" />
+              Copy to Notebook
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Quick Starter Insert Chips */}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -283,7 +543,9 @@ export function CanvasTab({
             </span>
           </div>
           <div className="flex items-center gap-2 font-mono text-[10px] text-plum-500">
-            <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
+            <span>
+              {wordCount} {wordCount === 1 ? "word" : "words"}
+            </span>
             {justSaved && (
               <span className="inline-flex items-center gap-0.5 rounded-full bg-matcha-soft px-2 py-0.5 font-sans text-[10px] font-semibold text-matcha-ink">
                 <Check className="h-2.5 w-2.5" />
@@ -317,9 +579,7 @@ export function CanvasTab({
         <div className="mb-2.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <StickyNote className="h-3.5 w-3.5 text-lavender" />
-            <h3 className="text-xs font-bold text-plum">
-              Quick Sticky Notes
-            </h3>
+            <h3 className="text-xs font-bold text-plum">Quick Sticky Notes</h3>
             <span className="rounded-full bg-lilac-100 px-2 py-0.5 font-mono text-[10px] text-plum-700">
               {activeCanvas.stickyNotes.length}
             </span>
@@ -366,7 +626,8 @@ export function CanvasTab({
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {activeCanvas.stickyNotes.map((note, idx) => {
               const style = STICKY_COLORS[note.color] || STICKY_COLORS.butter;
-              const tilt = idx % 2 === 0 ? "-rotate-[0.6deg]" : "rotate-[0.6deg]";
+              const tilt =
+                idx % 2 === 0 ? "-rotate-[0.6deg]" : "rotate-[0.6deg]";
               return (
                 <div
                   key={note.id}
@@ -409,7 +670,7 @@ export function CanvasTab({
       {/* Subtle Paper Info */}
       <div className="flex items-center justify-center gap-1.5 text-[10px] text-plum-400">
         <Grid className="h-3 w-3" />
-        <span>Notes auto-save to your trip &amp; export with Markdown / PDF</span>
+        <span>Notes &amp; transit pass auto-save &amp; export with PDF</span>
       </div>
     </div>
   );

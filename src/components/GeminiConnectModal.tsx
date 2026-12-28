@@ -95,7 +95,9 @@ export function GeminiConnectModal({
       setMaskedKey(data.maskedKey || null);
       setApiKeyInput("");
       setSuccessMsg(
-        `Connected live to ${data.model || "gemini-4-hydrogen"}! All AI features (Spot Extraction, Itinerary, Along Your Way, Timely Events & Perla Assistant) are now powered by Google Gemini.`
+        data.savedToEnvLocal === false
+          ? `Connected live to ${data.model || "gemini-4-hydrogen"}! Since this host uses a read-only filesystem, also add GEMINI_API_KEY in your host's Environment Variables (e.g. Vercel → Settings → Environment Variables) so it persists across restarts.`
+          : `Connected live to ${data.model || "gemini-4-hydrogen"}! All AI features (Spot Extraction, Itinerary, Along Your Way, Timely Events & perla assistant) are now powered by Google Gemini.`
       );
       onStatusChange?.(true);
     } catch {

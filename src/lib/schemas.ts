@@ -56,6 +56,12 @@ export const ExtractedPearlSchema = z.object({
   estimatedDurationMins: z.number().int().min(15).max(360),
   vibeTags: z.array(z.string().min(1)).min(1).max(5),
   summary: z.string().min(10).max(400),
+  websiteUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .transform((v) => (v && /^https?:\/\//i.test(v) ? v : undefined)),
 });
 
 // 2. /api/itinerary
@@ -132,6 +138,12 @@ export const HiddenPearlResponseItemSchema = z.object({
   summary: z.string().min(10),
   whyYouWillLoveIt: z.string().min(10),
   alongTheWayNote: z.string().optional(),
+  websiteUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .transform((v) => (v && /^https?:\/\//i.test(v) ? v : undefined)),
 });
 
 export const RecommendResponseSchema = z.object({
@@ -191,3 +203,151 @@ export const AgentResponseSchema = z.object({
   suggestedPearls: z.array(ExtractedPearlSchema).max(6).default([]),
   detectedHotel: HotelStaySchema.nullable().optional(),
 });
+
+// 6. Auth & Profile APIs
+export const SignupRequestSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters long.")
+    .max(128, "Password must be under 128 characters."),
+  displayName: z.string().trim().max(60).optional(),
+  initialProjects: z.array(z.any()).optional(),
+  initialCustomPlaces: z.array(z.any()).optional(),
+});
+
+export const LoginRequestSchema = z.object({
+  email: z.string().trim().email("Please enter a valid email address."),
+  password: z.string().min(1, "Password is required.").max(128),
+});
+
+export const UpdateProfileSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(1, "Display name cannot be empty.")
+    .max(60, "Display name must be under 60 characters.")
+    .optional(),
+  currentPassword: z.string().min(1).max(128).optional(),
+  newPassword: z
+    .string()
+    .min(6, "New password must be at least 6 characters long.")
+    .max(128)
+    .optional(),
+});
+
+// 7. Granular Project, Pearl & Custom Place REST APIs
+export const ProjectAccentSchema = z.enum([
+  "violet",
+  "magenta",
+  "lime",
+  "tangerine",
+  "cyan",
+]);
+
+export const CreateProjectRequestSchema = z.object({
+  id: z.string().trim().min(1).max(80).optional(),
+  name: z.string().trim().min(1, "Trip name is required.").max(120),
+  destination: z.string().trim().min(1, "Destination is required.").max(120),
+  placesToGo: z.string().trim().max(400).default(""),
+  dateMode: z.enum(["exact", "flexible"]).default("exact"),
+  startDate: z.string().default(""),
+  endDate: z.string().default(""),
+  flexibleDays: z.number().int().min(1).max(30).optional(),
+  flexibleWindow: z.string().max(80).optional(),
+  hotel: HotelStaySchema.nullable().optional(),
+  instructions: z.string().max(4000).default(""),
+  accent: ProjectAccentSchema.default("violet"),
+  emoji: z.string().max(32).default("oyster"),
+});
+
+export const PatchProjectRequestSchema = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  destination: z.string().trim().min(1).max(120).optional(),
+  placesToGo: z.string().trim().max(400).optional(),
+  dateMode: z.enum(["exact", "flexible"]).optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  flexibleDays: z.number().int().min(1).max(30).nullable().optional(),
+  flexibleWindow: z.string().max(80).nullable().optional(),
+  hotel: HotelStaySchema.nullable().optional(),
+  instructions: z.string().max(4000).optional(),
+  accent: ProjectAccentSchema.optional(),
+  emoji: z.string().max(32).optional(),
+  googleMapUrl: z.string().max(1000).nullable().optional(),
+  pearls: z.array(z.any()).optional(),
+  itinerary: z.any().nullable().optional(),
+  timelyEvents: z.any().nullable().optional(),
+  recommendations: z.any().nullable().optional(),
+  canvas: z.any().nullable().optional(),
+  agentMessages: z.array(z.any()).max(40).optional(),
+  editorLabel: z.string().max(80).optional(),
+});
+
+export const CreatePearlRequestSchema = z.object({
+  name: z.string().trim().min(1, "Spot name is required.").max(160),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  category: z.string().trim().min(1).max(60).default("Hidden Gem"),
+  neighborhood: z.string().trim().min(1).max(120).default("Central"),
+  estimatedDurationMins: z.number().int().min(10).max(480).default(60),
+  vibeTags: z.array(z.string().max(40)).max(8).default([]),
+  summary: z.string().max(800).default(""),
+  sourceNote: z.string().max(400).optional(),
+  sourceUrl: z.string().max(1000).optional(),
+  websiteUrl: z.string().max(1000).optional(),
+  personalNotes: z.string().max(8000).optional(),
+  insights: z.any().nullable().optional(),
+  editorLabel: z.string().max(80).optional(),
+});
+
+export const PatchPearlRequestSchema = CreatePearlRequestSchema.partial();
+
+export const CreateCustomPlaceRequestSchema = z.object({
+  name: z.string().trim().min(1, "Place name is required.").max(160),
+  city: z.string().trim().max(120).default(""),
+  neighborhood: z.string().trim().max(120).default(""),
+  category: z.string().trim().max(60).default("Hidden Gem"),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  estimatedDurationMins: z.number().int().min(10).max(480).default(60),
+  notes: z.string().max(1000).default(""),
+  sourceUrl: z.string().max(1000).optional(),
+  vibeTags: z.array(z.string().max(40)).max(8).default([]),
+});
+
+// 8. /api/pearl-insights — Per-Pearl Detail Card Recommendations & Insider Tips
+export const PearlInsightsRequestSchema = z.object({
+  pearl: PearlInputSchema,
+  existingPearls: z.array(PearlInputSchema).default([]),
+  projectBrief: ProjectBriefInputSchema,
+});
+
+export const PearlNearbyRecommendationSchema = z.object({
+  name: z.string().min(1),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  category: z.string().min(1),
+  neighborhood: z.string().min(1),
+  estimatedDurationMins: z.number().int().min(15).max(300),
+  vibeTags: z.array(z.string().min(1)).min(1).max(4),
+  summary: z.string().min(8),
+  whyPairWithThis: z.string().min(6),
+  distanceNote: z.string().min(2),
+  websiteUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .transform((v) => (v && /^https?:\/\//i.test(v) ? v : undefined)),
+});
+
+export const PearlInsightsResponseSchema = z.object({
+  bestMoment: z.string().min(4),
+  insiderTips: z.array(z.string().min(4)).min(1).max(5),
+  nearbyRecommendations: z
+    .array(PearlNearbyRecommendationSchema)
+    .min(1)
+    .max(6),
+});
+

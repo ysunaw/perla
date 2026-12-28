@@ -55,6 +55,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Mario Botta", "Contemporary", "Sculptural"],
         summary:
           "Three museum volumes designed by Mario Botta, Jean Nouvel, and Rem Koolhaas bridging celadon ceramics and bold contemporary installations.",
+        websiteUrl: "https://www.leeumhoam.org/leeum",
         createdAt: "2026-01-02T09:10:00.000Z",
       },
       {
@@ -81,6 +82,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Indie Brands", "Courtyard", "Editorial"],
         summary:
           "Converted car-repair complex reimagined as a multi-story creative compound of micro-boutiques, stationery ateliers, and a third-floor cocktail bar.",
+        websiteUrl: "https://lcdc-seoul.com/",
         createdAt: "2026-01-02T09:30:00.000Z",
       },
     ],
@@ -112,6 +114,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Specialty Roast", "Courtyard", "Morning"],
         summary:
           "Sun-washed specialty coffee house tucked off Rua das Portas de Santo Antão with crisp light roasts and tiled sidewalk stools.",
+        websiteUrl: "https://fabricacoffeeroasters.com/",
         createdAt: "2026-01-03T09:00:00.000Z",
       },
       {
@@ -125,6 +128,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Bookshop", "Street Art", "Industrial"],
         summary:
           "19th-century textile yard beneath the red suspension bridge, anchored by a soaring printing-press bookshop with a flying bicycle sculpture.",
+        websiteUrl: "https://lxfactory.com/",
         createdAt: "2026-01-03T09:10:00.000Z",
       },
       {
@@ -202,6 +206,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Color & Light", "UNESCO", "Iconic"],
         summary:
           "Modernist masterwork of sunlit pink and ochre planes, floating timber stairs, and a lush walled courtyard garden.",
+        websiteUrl: "https://www.casaluisbarragan.org/eng/en_index.html",
         createdAt: "2026-01-04T09:10:00.000Z",
       },
       {
@@ -215,6 +220,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Tuna Tostadas", "Sunlit", "Lively Lunch"],
         summary:
           "Breezy white-tablecloth marisquería famous for crispy tuna tostadas with fried leeks and red-and-green grilled pescado a la talla.",
+        websiteUrl: "https://www.contramar.com.mx/",
         createdAt: "2026-01-04T09:20:00.000Z",
       },
       {
@@ -266,6 +272,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Retro Orange", "Espresso", "Design"],
         summary:
           "Jewel-box specialty espresso counter designed by Uchronia serving silky flat whites and rose-cardamom lattes steps from Palais-Royal.",
+        websiteUrl: "https://cafenuances.com/",
         createdAt: "2026-01-05T09:00:00.000Z",
       },
       {
@@ -305,6 +312,7 @@ export const SEED_TRAVEL_PROJECTS: TravelProject[] = [
         vibeTags: ["Natural Wine", "Tiny Plates", "Evening"],
         summary:
           "Standing-room neighborhood wine cellar pouring rare biodynamic bottles alongside crusty sourdough, cultured butter, and small seasonal plates.",
+        websiteUrl: "https://www.septime-charonne.fr/en/la-cave/",
         createdAt: "2026-01-05T09:30:00.000Z",
       },
     ],

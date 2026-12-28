@@ -206,9 +206,9 @@
   border-radius: inherit;
 }
 
-/* Hanging silk/paper journal bookmark with notched swallowtail end */
+/* Hanging silk/paper journal ribbon with crisp notched swallowtail end */
 .perla-hanging-bookmark {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 87%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 91%, 0 100%);
 }
 
 /* Subtle open-journal spine shadow where the left notebook panel meets the map */
@@ -283,16 +283,45 @@
   background-color: rgb(var(--perla-accent) / 0.42);
 }
 
-/* Leaflet map refinements — Warm Stationery Journal aesthetic */
-.leaflet-container {
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
-  background: #f5f0ea !important;
+/* Cute vintage commuter rail-pass / boarding ticket stub for Canvas Transit Guide */
+.perla-transit-ticket {
+  position: relative;
+  background: linear-gradient(155deg, #fffdf8 0%, #f6f2ff 60%, #edf9f4 100%);
+  box-shadow:
+    0 10px 26px -12px rgba(38, 22, 62, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
-/* Gentle warm-lilac paper filter over free OpenStreetMap tiles */
+.perla-ticket-notch-l,
+.perla-ticket-notch-r {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background-color: #fdfbf7;
+  border: 1px solid rgb(var(--perla-soft-200));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+
+.perla-ticket-notch-l {
+  left: -9px;
+}
+
+.perla-ticket-notch-r {
+  right: -9px;
+}
+
+/* Leaflet map refinements — Crisp Pastel Editorial / Google-Maps-inspired aesthetic */
+.leaflet-container {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif !important;
+  background: #f5f2eb !important;
+}
+
+/* Soft airy pastel tint over clean Carto Voyager / Positron tiles */
 .leaflet-tile-pane {
-  filter: saturate(0.68) sepia(0.08) hue-rotate(4deg) brightness(1.03)
-    contrast(0.95);
+  filter: saturate(0.88) brightness(1.02) contrast(0.97);
 }
 
 .leaflet-popup-content-wrapper {

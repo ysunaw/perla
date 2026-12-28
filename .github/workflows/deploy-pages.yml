@@ -38,11 +38,12 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_BASE_PATH: "/${{ github.event.repository.name }}"
+          NEXT_PUBLIC_API_BASE_URL: "${{ vars.NEXT_PUBLIC_API_BASE_URL }}"
           NEXT_TELEMETRY_DISABLED: "1"
         run: |
-          # Server API routes aren't supported on static GitHub Pages;
+          # Server API routes and middleware aren't supported on static GitHub Pages;
           # PERLA automatically uses its built-in client engine (or NEXT_PUBLIC_API_BASE_URL if set).
-          rm -rf src/app/api
+          rm -rf src/app/api src/middleware.ts
           npm run build
           touch out/.nojekyll
 

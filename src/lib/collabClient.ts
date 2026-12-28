@@ -181,31 +181,65 @@ export async function joinCollaborativeFolder(params: {
 
 /**
  * Fetches the latest revision of a shared folder (used for live multi-user polling).
+ * Pass `sinceVersion` so the backend returns a lightweight `{ unchanged: true }` when idle.
  */
 export async function fetchCollaborativeFolder(
-  code: string
+  code: string,
+  sinceVersion?: number
 ): Promise<TravelProject | null> {
   const key = normalizeCode(code);
   try {
-    const res = await fetch(
-      `${API_BASE}/api/shared?code=${encodeURIComponent(key)}`,
-      { credentials: "include" }
-    );
+    const qs = new URLSearchParams({ code: key });
+    if (typeof sinceVersion === "number" && sinceVersion > 0) {
+      qs.set("sinceVersion", String(sinceVersion));
+    }
+    const res = await fetch(`${API_BASE}/api/shared?${qs.toString()}`, {
+      credentials: "include",
+    });
     const ct = res.headers.get("content-type") || "";
     if (res.ok && ct.includes("application/json")) {
-      const data = (await res.json()) as { project: TravelProject };
-      return data.project;
+      const data = (await res.json()) as {
+        unchanged?: boolean;
+        project?: TravelProject;
+      };
+      if (data.unchanged) return null;
+      return data.project || null;
     }
   } catch {
     // fallback below
   }
 
   const map = readLocalSharedMap();
-  return map[key] || null;
+  const local = map[key] || null;
+  if (
+    local &&
+    typeof sinceVersion === "number" &&
+    (local.version || 0) <= sinceVersion
+  ) {
+    return null;
+  }
+  return local;
 }
 
 /**
- * Pushes collaborative edits (from any user OR Perla Assistant / Gemini API) to the shared folder.
+ * Leaves a collaborative shared trip for the signed-in user.
+ */
+export async function leaveCollaborativeFolder(code: string): Promise<void> {
+  const key = normalizeCode(code);
+  try {
+    await fetch(`${API_BASE}/api/shared`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ action: "leave", code: key }),
+    });
+  } catch {
+    // ignore on static host
+  }
+}
+
+/**
+ * Pushes collaborative edits (from any user OR perla assistant / Gemini API) to the shared folder.
  */
 export async function pushCollaborativeUpdate(params: {
   code: string;

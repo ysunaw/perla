@@ -1,23 +1,34 @@
 import { NextResponse } from "next/server";
 import { authenticateUser, SESSION_COOKIE_NAME } from "@/lib/serverDb";
+import { LoginRequestSchema } from "@/lib/schemas";
+import { checkRateLimit, getClientIdentifier } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => null)) as {
-      email?: string;
-      password?: string;
-    } | null;
-
-    if (!body?.email || !body?.password) {
+    const clientKey = `auth:login:${getClientIdentifier(request)}`;
+    const rl = checkRateLimit({ key: clientKey, limit: 15, windowMs: 60_000 });
+    if (!rl.allowed) {
       return NextResponse.json(
-        { error: "Email and password are required." },
+        { error: "Too many sign-in attempts. Please wait a moment and try again." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = LoginRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Email and password are required." },
         { status: 400 }
       );
     }
 
     const result = authenticateUser({
-      email: body.email,
-      password: body.password,
+      email: parsed.data.email,
+      password: parsed.data.password,
     });
 
     if ("error" in result) {
