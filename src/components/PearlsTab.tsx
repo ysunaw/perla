@@ -98,6 +98,7 @@ interface PearlsTabProps {
   activePearlId?: string | null;
   canResetSeed: boolean;
   onSelectPearl: (pearl: Pearl) => void;
+  onShowPearlOnMap?: (pearl: Pearl) => void;
   onOpenPearlDetail?: (pearl: Pearl | null) => void;
   onAddPearl: (pearl: Omit<Pearl, "id" | "createdAt">) => Pearl;
   onUpdatePearl: (
@@ -130,6 +131,7 @@ export function PearlsTab({
   activePearlId,
   canResetSeed,
   onSelectPearl,
+  onShowPearlOnMap,
   onOpenPearlDetail,
   onAddPearl,
   onUpdatePearl,
@@ -283,6 +285,7 @@ export function PearlsTab({
         allPearls={pearls}
         projectBrief={projectBrief}
         onBack={() => setOpenPearl(null)}
+        onShowOnMap={onShowPearlOnMap}
         onSelectOtherPearl={(other) => setOpenPearl(other)}
         onUpdatePearl={onUpdatePearl}
         onAddPearl={onAddPearl}
@@ -293,7 +296,7 @@ export function PearlsTab({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-4">
       {/* Shuck a Spot Smart Paste Card — Taped Journal Clipping */}
       <form
         onSubmit={handleShuck}
@@ -303,7 +306,7 @@ export function PearlsTab({
           aria-hidden="true"
           className="perla-washi-lilac pointer-events-none absolute -top-2 left-6 h-4 w-16 -rotate-2"
         />
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
           <label
             htmlFor="shuck-input"
             className="flex items-center gap-1.5 text-xs font-semibold text-plum"
@@ -333,7 +336,7 @@ export function PearlsTab({
               key={sample.label}
               type="button"
               onClick={() => setRawInput(sample.text)}
-              className="rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-0.5 text-[11px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100 hover:text-plum"
+              className="rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1 text-[11px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100 hover:text-plum sm:px-2.5 sm:py-0.5"
             >
               {sample.label}
             </button>
@@ -350,7 +353,7 @@ export function PearlsTab({
           <button
             type="submit"
             disabled={!rawInput.trim() || isShucking}
-            className="inline-flex items-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
           >
             {isShucking ? (
               <>
@@ -368,7 +371,7 @@ export function PearlsTab({
       </form>
 
       {/* Collection Header */}
-      <div className="flex items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
           <h2 className="font-display text-lg font-medium text-plum">
             Your Pearls
@@ -383,7 +386,7 @@ export function PearlsTab({
             <button
               type="button"
               onClick={() => setSortNearestHotel((s) => !s)}
-              className={`rounded-full border px-2.5 py-1 text-[10px] font-bold transition ${
+              className={`rounded-full border px-3 py-1.5 text-[10.5px] font-bold transition sm:px-2.5 sm:py-1 sm:text-[10px] ${
                 sortNearestHotel
                   ? "border-lavender bg-butter-soft text-butter-ink"
                   : "border-lilac-200 bg-white text-plum-600 hover:border-lavender"
@@ -397,7 +400,7 @@ export function PearlsTab({
               type="button"
               onClick={onResetSeed}
               title="Restore starter pearls for this trip"
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-plum-600 transition hover:bg-lilac-200/60 hover:text-plum"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium text-plum-600 transition hover:bg-lilac-200/60 hover:text-plum sm:py-1"
             >
               <RotateCcw className="h-3 w-3" />
               Reset
@@ -414,7 +417,7 @@ export function PearlsTab({
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             placeholder="Filter by neighborhood, vibe, or name…"
-            className="w-full rounded-2xl border border-lilac-200 bg-white py-2 pl-9 pr-3 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/15"
+            className="w-full rounded-2xl border border-lilac-200 bg-white py-2.5 pl-9 pr-3 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/15 sm:py-2"
           />
         </div>
       )}
@@ -444,10 +447,10 @@ export function PearlsTab({
                 <form
                   key={pearl.id}
                   onSubmit={(e) => saveEdit(pearl.id, e)}
-                  className="rounded-2xl border border-lavender bg-white p-4 shadow-soft-glow"
+                  className="rounded-2xl border-2 border-lavender bg-white p-4 shadow-soft-glow"
                 >
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-lavender-700">
+                    <span className="font-display text-lg font-normal text-plum">
                       Edit Pearl
                     </span>
                     <button
@@ -456,132 +459,177 @@ export function PearlsTab({
                         setEditingId(null);
                         setEditDraft(null);
                       }}
-                      className="rounded-full p-1 text-plum-600 hover:bg-lilac-100"
+                      aria-label="Cancel edit"
+                      className="rounded-full p-1.5 text-plum-600 hover:bg-lilac-100"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2.5">
-                    <input
-                      type="text"
-                      value={editDraft.name}
-                      onChange={(e) =>
-                        setEditDraft({ ...editDraft, name: e.target.value })
-                      }
-                      placeholder="Place name"
-                      className="rounded-xl border border-lilac-200 px-3 py-1.5 text-sm font-medium text-plum focus:border-lavender focus:outline-none"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-3">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                        Spot Name
+                      </label>
                       <input
                         type="text"
-                        value={editDraft.neighborhood}
+                        value={editDraft.name}
                         onChange={(e) =>
-                          setEditDraft({
-                            ...editDraft,
-                            neighborhood: e.target.value,
-                          })
+                          setEditDraft({ ...editDraft, name: e.target.value })
                         }
-                        placeholder="Neighborhood"
-                        className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
-                      />
-                      <select
-                        value={editDraft.category}
-                        onChange={(e) =>
-                          setEditDraft({
-                            ...editDraft,
-                            category: e.target.value,
-                          })
-                        }
-                        className="rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
-                      >
-                        {CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="number"
-                        min={15}
-                        max={360}
-                        value={editDraft.estimatedDurationMins}
-                        onChange={(e) =>
-                          setEditDraft({
-                            ...editDraft,
-                            estimatedDurationMins: e.target.value,
-                          })
-                        }
-                        placeholder="Minutes"
-                        className="rounded-xl border border-lilac-200 px-3 py-1.5 font-mono text-xs text-plum focus:border-lavender focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={editDraft.vibeTags}
-                        onChange={(e) =>
-                          setEditDraft({
-                            ...editDraft,
-                            vibeTags: e.target.value,
-                          })
-                        }
-                        placeholder="Tags (comma-separated)"
-                        className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
+                        placeholder="Place name"
+                        className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-sm font-medium text-plum focus:border-lavender focus:bg-white focus:outline-none"
                       />
                     </div>
-                    <textarea
-                      rows={2}
-                      value={editDraft.summary}
-                      onChange={(e) =>
-                        setEditDraft({ ...editDraft, summary: e.target.value })
-                      }
-                      placeholder="Summary"
-                      className="resize-none rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
-                    />
-                    <input
-                      type="url"
-                      value={editDraft.websiteUrl}
-                      onChange={(e) =>
-                        setEditDraft({
-                          ...editDraft,
-                          websiteUrl: e.target.value,
-                        })
-                      }
-                      placeholder="Official website URL (optional)"
-                      className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
-                    />
-                    <input
-                      type="url"
-                      value={editDraft.sourceUrl}
-                      onChange={(e) =>
-                        setEditDraft({
-                          ...editDraft,
-                          sourceUrl: e.target.value,
-                        })
-                      }
-                      placeholder="Saved source link (Maps, IG, TikTok, blog URL)"
-                      className="rounded-xl border border-lilac-200 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
-                    />
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                          Neighborhood
+                        </label>
+                        <input
+                          type="text"
+                          value={editDraft.neighborhood}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              neighborhood: e.target.value,
+                            })
+                          }
+                          placeholder="Neighborhood"
+                          className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                          Category
+                        </label>
+                        <select
+                          value={editDraft.category}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              category: e.target.value,
+                            })
+                          }
+                          className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum focus:border-lavender focus:outline-none"
+                        >
+                          {CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {cat}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                          Estimated Visit (mins)
+                        </label>
+                        <input
+                          type="number"
+                          min={15}
+                          max={360}
+                          inputMode="numeric"
+                          value={editDraft.estimatedDurationMins}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              estimatedDurationMins: e.target.value,
+                            })
+                          }
+                          placeholder="Minutes"
+                          className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 font-mono text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                          Vibe Tags
+                        </label>
+                        <input
+                          type="text"
+                          value={editDraft.vibeTags}
+                          onChange={(e) =>
+                            setEditDraft({
+                              ...editDraft,
+                              vibeTags: e.target.value,
+                            })
+                          }
+                          placeholder="Tags (comma-separated)"
+                          className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                        Summary
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={editDraft.summary}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            summary: e.target.value,
+                          })
+                        }
+                        placeholder="Summary"
+                        className="w-full resize-none rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                        Official Website URL
+                      </label>
+                      <input
+                        type="url"
+                        value={editDraft.websiteUrl}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            websiteUrl: e.target.value,
+                          })
+                        }
+                        placeholder="https://… (optional)"
+                        className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                        Saved Source Link
+                      </label>
+                      <input
+                        type="url"
+                        value={editDraft.sourceUrl}
+                        onChange={(e) =>
+                          setEditDraft({
+                            ...editDraft,
+                            sourceUrl: e.target.value,
+                          })
+                        }
+                        placeholder="Maps, IG, TikTok, or blog URL"
+                        className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                      />
+                    </div>
                   </div>
 
-                  <div className="mt-3 flex justify-end gap-2">
+                  <div className="mt-4 flex flex-col-reverse gap-2 border-t border-lilac-100 pt-3 sm:flex-row sm:justify-end">
                     <button
                       type="button"
                       onClick={() => {
                         setEditingId(null);
                         setEditDraft(null);
                       }}
-                      className="rounded-full px-3 py-1.5 text-xs font-medium text-plum-600 hover:bg-lilac-100"
+                      className="min-h-[40px] rounded-full border border-lilac-200 px-4 py-2 text-xs font-semibold text-plum-600 hover:bg-lilac-100 sm:min-h-0 sm:border-0"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex items-center gap-1 rounded-full bg-lavender px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-lavender-700"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-lavender px-4 py-2 text-xs font-semibold text-white hover:bg-lavender-700 sm:min-h-0"
                     >
                       <Check className="h-3.5 w-3.5" />
-                      Save
+                      Save Changes
                     </button>
                   </div>
                 </form>
@@ -636,17 +684,17 @@ export function PearlsTab({
                         </span>
                       )}
                     </div>
-                    <h3 className="font-pearl text-[24px] font-normal italic leading-tight text-plum transition-colors group-hover:text-lavender-700">
+                    <h3 className="break-words font-pearl text-[21px] font-normal italic leading-tight text-plum transition-colors group-hover:text-lavender-700 sm:text-[24px]">
                       {pearl.name}
                     </h3>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-0.5 opacity-65 transition-opacity group-hover:opacity-100">
+                  <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-65 sm:group-hover:opacity-100">
                     <button
                       type="button"
                       onClick={(e) => startEditing(pearl, e)}
                       aria-label={`Edit ${pearl.name}`}
-                      className="rounded-lg p-1.5 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
+                      className="rounded-lg p-2 text-plum-600 transition hover:bg-lilac-100 hover:text-plum sm:p-1.5"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
@@ -657,7 +705,7 @@ export function PearlsTab({
                         onDeletePearl(pearl.id);
                       }}
                       aria-label={`Delete ${pearl.name}`}
-                      className="rounded-lg p-1.5 text-plum-600 transition hover:bg-rose-soft hover:text-rose-ink"
+                      className="rounded-lg p-2 text-plum-600 transition hover:bg-rose-soft hover:text-rose-ink sm:p-1.5"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -703,14 +751,14 @@ export function PearlsTab({
                     pastedUrl && pastedUrl !== websiteUrl ? pastedUrl : undefined;
 
                   return (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-lilac-100 pt-2.5">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-lilac-100 pt-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <a
                           href={mapsUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-2.5 py-1 text-[10px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700"
+                          className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1.5 text-[10.5px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700 sm:px-2.5 sm:py-1 sm:text-[10px]"
                         >
                           <MapPin className="h-3 w-3 text-lavender" />
                           Google Maps
@@ -724,7 +772,7 @@ export function PearlsTab({
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             title={websiteUrl}
-                            className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+                            className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-3 py-1.5 text-[10.5px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700 sm:px-2.5 sm:py-1 sm:text-[10px]"
                           >
                             <Globe className="h-3 w-3 text-lavender" />
                             Official Website
@@ -739,7 +787,7 @@ export function PearlsTab({
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             title={showPastedUrl}
-                            className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-2.5 py-1 text-[10px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft"
+                            className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-3 py-1.5 text-[10.5px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft sm:px-2.5 sm:py-1 sm:text-[10px]"
                           >
                             <Link2 className="h-3 w-3" />
                             {getSourceLinkLabel(showPastedUrl)}
@@ -748,7 +796,7 @@ export function PearlsTab({
                         )}
                       </div>
 
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-lavender-700 opacity-80 transition group-hover:translate-x-0.5 group-hover:opacity-100">
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-lavender-700 opacity-90 transition group-hover:translate-x-0.5 group-hover:opacity-100 sm:text-[10px]">
                         Details &amp; notes
                         <ArrowRight className="h-3 w-3" />
                       </span>

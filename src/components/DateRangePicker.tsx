@@ -180,8 +180,8 @@ export function DateRangePicker({
       {value.dateMode === "exact" ? (
         <div className="space-y-3">
           {/* Direct Start & End Inputs (also sync calendar) */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="min-w-0">
               <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-plum-600">
                 Start
               </label>
@@ -203,10 +203,10 @@ export function DateRangePicker({
                         : value.endDate || nextStart,
                   });
                 }}
-                className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-plum focus:border-lavender focus:outline-none"
+                className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 font-mono text-xs text-plum focus:border-lavender focus:outline-none sm:py-1.5 sm:text-[11px]"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <label className="mb-0.5 block text-[10px] font-semibold uppercase tracking-wider text-plum-600">
                 End
               </label>
@@ -222,7 +222,7 @@ export function DateRangePicker({
                   });
                   setSelectingEnd(false);
                 }}
-                className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 font-mono text-[11px] text-plum focus:border-lavender focus:outline-none"
+                className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 font-mono text-xs text-plum focus:border-lavender focus:outline-none sm:py-1.5 sm:text-[11px]"
               />
             </div>
           </div>
@@ -252,7 +252,7 @@ export function DateRangePicker({
                   type="button"
                   onClick={jumpToToday}
                   title={`Jump to today (${today.iso})`}
-                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                  className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition sm:py-0.5 ${
                     isViewingTodayMonth
                       ? "border-lilac-200 bg-lilac-50 text-plum-600 hover:border-lavender hover:text-lavender-700"
                       : "border-lavender/40 bg-lilac-100 text-lavender-700 hover:border-lavender hover:bg-lavender hover:text-white"
@@ -264,7 +264,7 @@ export function DateRangePicker({
                   type="button"
                   onClick={goPrevMonth}
                   aria-label="Previous month"
-                  className="rounded-lg p-1 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
+                  className="rounded-lg p-1.5 text-plum-600 transition hover:bg-lilac-100 hover:text-plum sm:p-1"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -272,7 +272,7 @@ export function DateRangePicker({
                   type="button"
                   onClick={goNextMonth}
                   aria-label="Next month"
-                  className="rounded-lg p-1 text-plum-600 transition hover:bg-lilac-100 hover:text-plum"
+                  className="rounded-lg p-1.5 text-plum-600 transition hover:bg-lilac-100 hover:text-plum sm:p-1"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -285,7 +285,7 @@ export function DateRangePicker({
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-y-0.5">
+            <div className="grid grid-cols-7 gap-y-1 sm:gap-y-0.5">
               {calendarCells.map((cell, idx) => {
                 if (!cell) return <span key={`empty-${idx}`} />;
                 const isStart = cell.iso === value.startDate;
@@ -302,7 +302,7 @@ export function DateRangePicker({
                     type="button"
                     onClick={() => handleDayClick(cell.iso)}
                     title={isToday ? "Today" : undefined}
-                    className={`relative mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-[11px] transition ${
+                    className={`relative mx-auto flex h-9 w-9 items-center justify-center rounded-full font-mono text-xs transition sm:h-7 sm:w-7 sm:text-[11px] ${
                       isStart || isEnd
                         ? "bg-lavender font-bold text-white shadow-soft-sm"
                         : inRange
@@ -316,7 +316,7 @@ export function DateRangePicker({
                     {isToday && (
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none absolute bottom-0.5 h-1 w-1 rounded-full ${
+                        className={`pointer-events-none absolute bottom-1 h-1 w-1 rounded-full sm:bottom-0.5 ${
                           isStart || isEnd ? "bg-white" : "bg-lavender"
                         }`}
                       />
@@ -328,8 +328,8 @@ export function DateRangePicker({
 
             <p className="mt-2 text-center text-[10px] text-plum-400">
               {selectingEnd
-                ? "Now click an end date to complete your range"
-                : "Click a start date, then click an end date"}
+                ? "Now tap an end date to complete your range"
+                : "Tap a start date, then tap an end date"}
             </p>
           </div>
 
@@ -348,7 +348,7 @@ export function DateRangePicker({
                 key={p.label}
                 type="button"
                 onClick={() => applyPresetRange(p.delta)}
-                className="rounded-full border border-lilac-200 bg-white px-2.5 py-0.5 font-mono text-[10px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100"
+                className="rounded-full border border-lilac-200 bg-white px-3 py-1 font-mono text-[11px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100 sm:px-2.5 sm:py-0.5 sm:text-[10px]"
               >
                 {p.label}
               </button>

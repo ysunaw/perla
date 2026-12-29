@@ -124,23 +124,28 @@ export function GeminiConnectModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1100] flex items-center justify-center bg-plum/35 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1100] flex items-end justify-center bg-plum/35 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Connect Google Gemini API"
     >
-      <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-lilac-200 bg-white shadow-soft-hover">
+      <div className="relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl border border-b-0 border-lilac-200 bg-white shadow-soft-hover sm:max-h-[90vh] sm:rounded-3xl sm:border-b">
+        {/* Mobile grab handle */}
+        <div className="flex justify-center bg-pearl-mist/70 pt-2 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-lilac-300/80" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lilac-200 bg-pearl-mist/70 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-lilac-200 bg-pearl-mist/70 px-5 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-iris-grad text-white shadow-soft-sm">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-iris-grad text-white shadow-soft-sm">
               <Sparkles className="h-5 w-5" />
             </span>
             <div>
               <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-plum-600">
                 Google Gemini API
               </p>
-              <h2 className="font-display text-2xl font-normal leading-tight text-plum">
+              <h2 className="font-display text-xl font-normal leading-tight text-plum sm:text-2xl">
                 Connect Live AI
               </h2>
             </div>
@@ -150,13 +155,13 @@ export function GeminiConnectModal({
             type="button"
             onClick={onClose}
             aria-label="Close Gemini settings"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-plum transition hover:bg-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/90 text-plum transition hover:bg-white sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-6">
+        <div className="perla-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
           {loadingStatus ? (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-plum-600">
               <Loader2 className="h-4 w-4 animate-spin text-lavender" />

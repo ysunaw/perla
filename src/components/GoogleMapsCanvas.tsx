@@ -356,8 +356,8 @@ export default function GoogleMapsCanvas({
 
       {/* Top Day Pills in Itinerary mode */}
       {showItineraryOverlay && itinerary && (
-        <div className="pointer-events-none absolute inset-x-4 top-4 z-[450] flex justify-center">
-          <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-lilac-200 bg-white/92 p-1.5 shadow-soft backdrop-blur-md">
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex justify-center lg:inset-x-4 lg:top-4">
+          <div className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-lilac-200 bg-white/95 p-1.5 shadow-soft backdrop-blur-md">
             <button
               type="button"
               onClick={() => onSelectDay("all")}
@@ -392,10 +392,10 @@ export default function GoogleMapsCanvas({
         </div>
       )}
 
-      {/* Bottom-left Travel Mode & Directions Dock */}
-      <div className="pointer-events-auto absolute bottom-5 left-3 z-[450] flex max-w-[340px] flex-col gap-2">
+      {/* Bottom Travel Mode & Directions Dock */}
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-[450] flex flex-col items-start gap-2 sm:bottom-5 sm:right-auto sm:max-w-[340px]">
         {navOpen && navPoints.length >= 2 && (
-          <div className="rounded-2xl border border-lilac-200 bg-paper-cream/96 p-3 shadow-soft backdrop-blur-md">
+          <div className="pointer-events-auto w-full rounded-2xl border border-lilac-200 bg-paper-cream/98 p-3 shadow-soft-hover backdrop-blur-md">
             <div className="mb-2 flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-plum">
                 <Navigation className="h-3.5 w-3.5 text-lavender" />
@@ -404,7 +404,7 @@ export default function GoogleMapsCanvas({
               <button
                 type="button"
                 onClick={() => setNavOpen(false)}
-                className="rounded-full p-1 text-plum-500 hover:bg-lilac-100 hover:text-plum"
+                className="rounded-full p-1.5 text-plum-500 hover:bg-lilac-100 hover:text-plum"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -413,7 +413,7 @@ export default function GoogleMapsCanvas({
               <select
                 value={originId}
                 onChange={(e) => setOriginId(e.target.value)}
-                className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-xs text-plum"
+                className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs text-plum"
               >
                 {navPoints.map((pt) => (
                   <option key={pt.id} value={pt.id}>
@@ -424,7 +424,7 @@ export default function GoogleMapsCanvas({
               <select
                 value={destId}
                 onChange={(e) => setDestId(e.target.value)}
-                className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-xs text-plum"
+                className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs text-plum"
               >
                 {navPoints.map((pt) => (
                   <option key={pt.id} value={pt.id}>
@@ -456,7 +456,7 @@ export default function GoogleMapsCanvas({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-lilac-200 bg-paper-cream/95 p-1 shadow-soft backdrop-blur-md">
+        <div className="no-scrollbar pointer-events-auto flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap rounded-full border border-lilac-200 bg-paper-cream/95 p-1 shadow-soft backdrop-blur-md">
           {(
             [
               { id: "walk", label: "Walk", Icon: Footprints },
@@ -470,7 +470,7 @@ export default function GoogleMapsCanvas({
                 key={id}
                 type="button"
                 onClick={() => setTravelMode(id)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition sm:py-1 ${
                   active
                     ? "bg-plum text-white shadow-soft-sm"
                     : "text-plum-700 hover:bg-lilac-100"
@@ -486,7 +486,7 @@ export default function GoogleMapsCanvas({
             <button
               type="button"
               onClick={() => setNavOpen((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition sm:py-1 ${
                 navOpen
                   ? "bg-lavender text-white shadow-soft-sm"
                   : "border border-lilac-200 bg-white text-plum hover:border-lavender"

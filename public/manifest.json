@@ -1,18 +1,56 @@
 {
+  "id": "./",
   "name": "perla — travel planning journal",
   "short_name": "perla",
   "description": "The last travel planning app you'll ever need. Save spots, pin your hotel, and turn scattered ideas into smart day-by-day routes.",
-  "start_url": ".",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#FDFBF7",
   "theme_color": "#7251FF",
   "orientation": "portrait-primary",
+  "categories": ["travel", "lifestyle", "productivity"],
   "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My Travel Folders",
+      "short_name": "Folders",
+      "description": "Open your saved travel journals",
+      "url": "./",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Open Map Workspace",
+      "short_name": "Map",
+      "description": "Jump straight into your active trip journal",
+      "url": "./travel",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

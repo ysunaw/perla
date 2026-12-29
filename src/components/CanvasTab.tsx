@@ -464,7 +464,7 @@ export function CanvasTab({
           </div>
 
           {/* Ticket Footer: Faux Serial Barcode + Copy to Notebook */}
-          <div className="flex items-center justify-between pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             <div className="flex items-center gap-1.5">
               <div
                 aria-hidden="true"
@@ -486,7 +486,7 @@ export function CanvasTab({
             <button
               type="button"
               onClick={handleCopyTransitToNotebook}
-              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-white px-3 py-1.5 text-[10px] font-semibold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700 sm:px-2.5 sm:py-1"
             >
               <CopyPlus className="h-3 w-3 text-lavender" />
               Copy to Notebook
@@ -505,7 +505,7 @@ export function CanvasTab({
             key={block.label}
             type="button"
             onClick={() => handleInsertSnippet(block.snippet)}
-            className="rounded-full border border-lilac-200 bg-white px-2.5 py-1 text-[11px] font-medium text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 hover:text-plum"
+            className="rounded-full border border-lilac-200 bg-white px-3 py-1.5 text-[11px] font-medium text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 hover:text-plum sm:px-2.5 sm:py-1"
           >
             {block.label}
           </button>
@@ -531,18 +531,18 @@ export function CanvasTab({
         />
 
         {/* Notebook Page Top Margin / Date Stamp */}
-        <div className="relative z-[2] flex items-center justify-between border-b border-[#EAE0D0] bg-[#FAF6EC]/90 px-4 py-2.5">
-          <div className="flex items-center gap-2">
+        <div className="relative z-[2] flex items-center justify-between gap-2 border-b border-[#EAE0D0] bg-[#FAF6EC]/90 px-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             {/* Subtle three-ring binder punch dots */}
-            <div className="flex items-center gap-1" aria-hidden="true">
+            <div className="flex shrink-0 items-center gap-1" aria-hidden="true">
               <span className="h-2 w-2 rounded-full border border-[#D8CBB8] bg-paper shadow-inner" />
               <span className="h-2 w-2 rounded-full border border-[#D8CBB8] bg-paper shadow-inner" />
             </div>
-            <span className="font-display text-lg font-normal italic text-plum">
+            <span className="truncate font-display text-lg font-normal italic text-plum">
               {projectBrief.name}
             </span>
           </div>
-          <div className="flex items-center gap-2 font-mono text-[10px] text-plum-500">
+          <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-plum-500">
             <span>
               {wordCount} {wordCount === 1 ? "word" : "words"}
             </span>
@@ -563,12 +563,12 @@ export function CanvasTab({
             value={draftText}
             onChange={(e) => handleTextChange(e.target.value)}
             onBlur={() => commitCanvas({ content: draftText })}
-            rows={12}
+            rows={10}
             placeholder={`Write anything you need for ${projectBrief.destination} — flight times, outfit notes, reservation reminders, café wishlists, or journal thoughts…`}
-            className={`min-h-[336px] w-full resize-y bg-transparent py-2 text-[13.5px] leading-[28px] text-plum-900 placeholder:italic placeholder:text-plum-400/80 focus:outline-none ${
+            className={`min-h-[280px] w-full resize-y bg-transparent py-2 text-[13.5px] leading-[28px] text-plum-900 placeholder:italic placeholder:text-plum-400/80 focus:outline-none sm:min-h-[336px] ${
               activeCanvas.paperStyle === "lined"
-                ? "pl-[46px] pr-5"
-                : "px-5"
+                ? "pl-[46px] pr-4 sm:pr-5"
+                : "px-4 sm:px-5"
             }`}
           />
         </div>
@@ -576,7 +576,7 @@ export function CanvasTab({
 
       {/* Pinned Pastel Sticky Scraps Section */}
       <div className="rounded-3xl border border-lilac-200 bg-white/95 p-4 shadow-soft-sm">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <StickyNote className="h-3.5 w-3.5 text-lavender" />
             <h3 className="text-xs font-bold text-plum">Quick Sticky Notes</h3>
@@ -586,7 +586,7 @@ export function CanvasTab({
           </div>
 
           {/* Sticky Tint Picker */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5 sm:gap-1">
             {(Object.keys(STICKY_COLORS) as StickyNoteColor[]).map((color) => (
               <button
                 key={color}
@@ -594,10 +594,10 @@ export function CanvasTab({
                 onClick={() => setNewNoteColor(color)}
                 aria-label={`${STICKY_COLORS[color].label} sticky note`}
                 title={STICKY_COLORS[color].label}
-                className={`h-4 w-4 rounded-full ${STICKY_COLORS[color].dot} transition ${
+                className={`h-6 w-6 rounded-full sm:h-4 sm:w-4 ${STICKY_COLORS[color].dot} transition ${
                   newNoteColor === color
                     ? "scale-110 ring-2 ring-plum ring-offset-1"
-                    : "opacity-65 hover:opacity-100"
+                    : "opacity-70 hover:opacity-100"
                 }`}
               />
             ))}
@@ -609,13 +609,13 @@ export function CanvasTab({
             type="text"
             value={newNoteText}
             onChange={(e) => setNewNoteText(e.target.value)}
-            placeholder="Pin a quick reminder (e.g. Pick up Suica card at Narita)"
-            className="flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+            placeholder="Pin a quick reminder (e.g. Pick up Suica card)"
+            className="min-w-0 flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
           />
           <button
             type="submit"
             disabled={!newNoteText.trim()}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-plum px-3 py-2 text-xs font-semibold text-white transition hover:bg-lavender disabled:opacity-45"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-plum px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-lavender disabled:opacity-45"
           >
             <Plus className="h-3.5 w-3.5" />
             Pin
@@ -639,9 +639,9 @@ export function CanvasTab({
                     className="flex min-w-0 flex-1 items-start gap-2 text-left"
                   >
                     {note.done ? (
-                      <CheckSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-75" />
+                      <CheckSquare className="mt-0.5 h-4 w-4 shrink-0 opacity-75 sm:h-3.5 sm:w-3.5" />
                     ) : (
-                      <Square className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" />
+                      <Square className="mt-0.5 h-4 w-4 shrink-0 opacity-60 sm:h-3.5 sm:w-3.5" />
                     )}
                     <span
                       className={`text-xs leading-snug ${
@@ -656,9 +656,9 @@ export function CanvasTab({
                     type="button"
                     onClick={() => handleDeleteSticky(note.id)}
                     aria-label="Delete sticky note"
-                    className="rounded-lg p-1 opacity-55 transition hover:bg-white/60 hover:opacity-100"
+                    className="rounded-lg p-1.5 opacity-100 transition hover:bg-white/60 sm:p-1 sm:opacity-55 sm:group-hover:opacity-100"
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
                   </button>
                 </div>
               );

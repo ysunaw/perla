@@ -735,30 +735,35 @@ export function ProjectFormModal({
     <div
       data-perla-theme={accent}
       onPaste={handleModalPaste}
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-plum/30 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1000] flex items-end justify-center bg-plum/30 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={mode === "create" ? "New Travel Project" : "Edit Travel Project"}
     >
-      <div className="relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-lilac-200 bg-white shadow-soft-hover">
-        {/* Soft pastel header */}
+      <div className="relative flex max-h-[94dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-b-0 border-lilac-200 bg-white shadow-soft-hover sm:max-h-[92vh] sm:rounded-3xl sm:border-b">
+        {/* Mobile grab handle */}
+        <div className={`flex justify-center pt-2 sm:hidden ${currentAccent.bg}`}>
+          <span className="h-1 w-10 rounded-full bg-plum/20" />
+        </div>
+
+        {/* Soft pastel sticky header */}
         <div
-          className={`flex items-center justify-between border-b px-6 py-4 ${currentAccent.bg} ${currentAccent.border} ${currentAccent.text}`}
+          className={`flex shrink-0 items-center justify-between border-b px-5 py-3.5 sm:px-6 sm:py-4 ${currentAccent.bg} ${currentAccent.border} ${currentAccent.text}`}
         >
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/90 shadow-soft-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 shadow-soft-sm sm:h-11 sm:w-11">
               <CityStampIcon
                 stamp={stampId}
                 destination={destination}
                 name={name}
-                size={32}
+                size={30}
               />
             </span>
-            <div>
+            <div className="min-w-0">
               <span className="text-[11px] font-semibold opacity-75">
                 {mode === "create" ? "New Travel Folder" : "Edit Trip Brief"}
               </span>
-              <h2 className="font-display text-2xl font-normal leading-tight">
+              <h2 className="truncate font-display text-xl font-normal leading-tight sm:text-2xl">
                 {mode === "create"
                   ? "Start a New Trip"
                   : "Update Trip Details"}
@@ -769,11 +774,13 @@ export function ProjectFormModal({
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/80 text-plum transition hover:bg-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/85 text-plum transition hover:bg-white sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        <div className="perla-scroll flex-1 overflow-y-auto">
 
         {/* Sticky Interactive Walkthrough Tooltip Card (Steps 2–4) */}
         {tourStep >= 2 && tourStep <= 4 && MODAL_TOUR_TIPS[tourStep] && (
@@ -846,7 +853,7 @@ export function ProjectFormModal({
         <form
           ref={formRef}
           onSubmit={(e) => e.preventDefault()}
-          className="space-y-4 p-6"
+          className="space-y-4 p-5 sm:p-6"
         >
           {/* Name + Destination + Dates (Step 2 Spotlight) */}
           <div
@@ -1075,7 +1082,7 @@ export function ProjectFormModal({
               dynamically updates distances, routes, and nearby picks around it.
             </p>
             <div className="relative">
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   id="proj-hotel"
                   type="text"
@@ -1091,13 +1098,13 @@ export function ProjectFormModal({
                     }
                   }}
                   placeholder="Type a hotel name (e.g. Park Hyatt Tokyo) or paste a Maps link"
-                  className="flex-1 rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-lilac-200 bg-white px-3 py-2.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none sm:py-2"
                 />
                 <button
                   type="button"
                   onClick={handlePinHotel}
                   disabled={!hotelQuery.trim() || isFindingHotel}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-plum px-3 py-2 text-xs font-bold text-white transition hover:bg-lavender disabled:opacity-45"
+                  className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1 rounded-xl bg-plum px-3.5 py-2 text-xs font-bold text-white transition hover:bg-lavender disabled:opacity-45 sm:min-h-0"
                 >
                   {isFindingHotel ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1116,7 +1123,7 @@ export function ProjectFormModal({
                       key={`${item.name}-${idx}`}
                       type="button"
                       onClick={() => selectHotelSuggestion(item)}
-                      className="flex w-full items-start gap-2 border-b border-lilac-100 px-3 py-2 text-left transition last:border-b-0 hover:bg-lilac-50"
+                      className="flex w-full items-start gap-2 border-b border-lilac-100 px-3 py-2.5 text-left transition last:border-b-0 hover:bg-lilac-50 sm:py-2"
                     >
                       <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-lavender" />
                       <div className="min-w-0">
@@ -1142,18 +1149,20 @@ export function ProjectFormModal({
             {pinnedHotel && (
               <div className="mt-2 space-y-1.5">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-matcha-ink">
-                  <Sparkles className="h-3 w-3" />
-                  Pinned: {pinnedHotel.name}
-                  {pinnedHotel.neighborhood
-                    ? ` (${pinnedHotel.neighborhood})`
-                    : ""}
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <span>
+                    Pinned: {pinnedHotel.name}
+                    {pinnedHotel.neighborhood
+                      ? ` (${pinnedHotel.neighborhood})`
+                      : ""}
+                  </span>
                 </p>
                 <input
                   type="text"
                   value={hotelNotes}
                   onChange={(e) => setHotelNotes(e.target.value)}
                   placeholder="Optional hotel note (e.g. check-in 3pm, near Ginza line)"
-                  className="w-full rounded-xl border border-lilac-200 bg-white/90 px-3 py-1.5 text-[11px] text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none"
+                  className="w-full rounded-xl border border-lilac-200 bg-white/90 px-3 py-2 text-[11px] text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none sm:py-1.5"
                 />
               </div>
             )}
@@ -1249,7 +1258,7 @@ export function ProjectFormModal({
                       ? "Add another area or paste a link…"
                       : "Type e.g. Gion, Arashiyama — or paste any spot link"
                   }
-                  className="min-w-[160px] flex-1 bg-transparent py-0.5 text-sm text-plum placeholder:text-plum-400 focus:outline-none"
+                  className="min-w-[120px] flex-1 bg-transparent py-0.5 text-sm text-plum placeholder:text-plum-400 focus:outline-none"
                 />
 
                 {areaInput.trim() && (
@@ -1260,7 +1269,7 @@ export function ProjectFormModal({
                       commitAreaTokens(areaInput);
                       setAreaInput("");
                     }}
-                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-lavender px-2.5 py-1 text-[10px] font-semibold text-white transition hover:bg-lavender-700"
+                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-lavender px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-lavender-700 sm:px-2.5 sm:text-[10px]"
                   >
                     <Plus className="h-2.5 w-2.5" />
                     Add
@@ -1281,7 +1290,7 @@ export function ProjectFormModal({
               {/* Separate Pearl Tags created from pasted links */}
               {stagedPearls.length > 0 && (
                 <div className="mt-2.5 rounded-2xl border border-lavender/30 bg-pearl-mist/55 p-3">
-                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-plum">
                       <Sparkles className="h-3 w-3 text-lavender" />
                       Pearls to Pin ({stagedPearls.length})
@@ -1302,7 +1311,7 @@ export function ProjectFormModal({
                         ) : (
                           <span className="h-2 w-2 shrink-0 rounded-full bg-lavender" />
                         )}
-                        <span className="truncate max-w-[180px]">
+                        <span className="max-w-[180px] truncate">
                           {item.label}
                         </span>
                         {item.neighborhood && (
@@ -1359,7 +1368,7 @@ export function ProjectFormModal({
               <span className="mb-1.5 block text-xs font-semibold text-plum-700">
                 Color Theme
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {ACCENT_OPTIONS.map((key) => {
                   const active = accent === key;
                   return (
@@ -1367,8 +1376,9 @@ export function ProjectFormModal({
                       key={key}
                       type="button"
                       onClick={() => setAccent(key)}
+                      aria-label={PROJECT_ACCENTS[key].label}
                       title={PROJECT_ACCENTS[key].label}
-                      className={`h-8 w-8 rounded-full border transition ${
+                      className={`h-9 w-9 rounded-full border transition sm:h-8 sm:w-8 ${
                         PROJECT_ACCENTS[key].bg
                       } ${PROJECT_ACCENTS[key].border} ${
                         active
@@ -1391,7 +1401,7 @@ export function ProjectFormModal({
                   Choose a stamp or let us take care of this one too
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                 {CITY_STAMP_OPTIONS.map((opt) => {
                   const active = stampId === opt.id;
                   return (
@@ -1403,7 +1413,7 @@ export function ProjectFormModal({
                         setManuallyPickedStamp(true);
                       }}
                       title={`${opt.label} (${opt.cityHint})`}
-                      className={`flex flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2 transition ${
+                      className={`flex flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2.5 transition sm:py-2 ${
                         active
                           ? "border-lavender bg-lilac-100 shadow-soft-sm ring-1 ring-lavender/30"
                           : "border-lilac-200 bg-white hover:border-lilac-300 hover:bg-lilac-50"
@@ -1418,34 +1428,35 @@ export function ProjectFormModal({
                 })}
               </div>
             </div>
-
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-2.5 border-t border-lilac-100 pt-4">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-full border border-lilac-200 bg-white px-4 py-2 text-xs font-semibold text-plum-700 transition hover:bg-lilac-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={isFindingHotel || hasExtractingPearls}
-                className="inline-flex items-center gap-1.5 rounded-full bg-lavender px-5 py-2.5 text-xs font-semibold text-white shadow-soft-sm transition hover:bg-lavender-700 disabled:opacity-55"
-              >
-                {hasExtractingPearls ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="h-3.5 w-3.5" />
-                )}
-                {mode === "create"
-                  ? "Create Trip & Open Map"
-                  : "Save Changes"}
-              </button>
-            </div>
           </div>
         </form>
+        </div>
+
+        {/* Sticky Footer Actions (always reachable on mobile without scrolling back down) */}
+        <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-lilac-200/80 bg-white/95 px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:px-6 sm:py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[42px] rounded-full border border-lilac-200 bg-white px-4 py-2 text-xs font-semibold text-plum-700 transition hover:bg-lilac-50 sm:min-h-0"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isFindingHotel || hasExtractingPearls}
+            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full bg-lavender px-5 py-2.5 text-xs font-semibold text-white shadow-soft-sm transition hover:bg-lavender-700 disabled:opacity-55 sm:min-h-0 sm:flex-none"
+          >
+            {hasExtractingPearls ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            {mode === "create"
+              ? "Create Trip & Open Map"
+              : "Save Changes"}
+          </button>
+        </div>
       </div>
     </div>
   );

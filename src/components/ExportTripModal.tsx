@@ -312,29 +312,34 @@ export function ExportTripModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-plum/30 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1000] flex items-end justify-center bg-plum/30 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={
         project ? `Share & Export ${project.name}` : "Share & Import Trips"
       }
     >
-      <div className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-lilac-200 bg-paper-cream shadow-soft-hover">
+      <div className="relative flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-b-0 border-lilac-200 bg-paper-cream shadow-soft-hover sm:max-h-[90vh] sm:rounded-3xl sm:border-b">
+        {/* Mobile grab handle */}
+        <div className="flex justify-center bg-pearl-blush pt-2 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-plum/20" />
+        </div>
+
         {/* Header */}
-        <div className="border-b border-lilac-200 bg-pearl-blush px-6 py-4">
+        <div className="shrink-0 border-b border-lilac-200 bg-pearl-blush px-5 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               {project ? (
-                <span className="perla-stamp flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl p-1">
+                <span className="perla-stamp flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl p-1 sm:h-12 sm:w-12">
                   <CityStampIcon
                     stamp={project.emoji}
                     destination={project.destination}
                     name={project.name}
-                    size={32}
+                    size={30}
                   />
                 </span>
               ) : (
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-lavender shadow-soft-sm">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 text-lavender shadow-soft-sm sm:h-11 sm:w-11">
                   <Share2 className="h-5 w-5" />
                 </span>
               )}
@@ -342,7 +347,7 @@ export function ExportTripModal({
                 <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-plum-600">
                   Share, Import &amp; Export
                 </span>
-                <h2 className="truncate font-display text-2xl font-normal text-plum">
+                <h2 className="truncate font-display text-xl font-normal text-plum sm:text-2xl">
                   {project ? project.name : "Trips"}
                 </h2>
               </div>
@@ -352,7 +357,7 @@ export function ExportTripModal({
               type="button"
               onClick={onClose}
               aria-label="Close share and export modal"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/85 text-plum transition hover:bg-white"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/85 text-plum transition hover:bg-white sm:h-8 sm:w-8"
             >
               <X className="h-4 w-4" />
             </button>
@@ -364,7 +369,7 @@ export function ExportTripModal({
               <button
                 type="button"
                 onClick={() => setTab("share")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition sm:py-1.5 ${
                   tab === "share"
                     ? "bg-plum text-white shadow-soft-sm"
                     : "text-plum-600 hover:text-plum"
@@ -376,7 +381,7 @@ export function ExportTripModal({
               <button
                 type="button"
                 onClick={() => setTab("export")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition sm:py-1.5 ${
                   tab === "export"
                     ? "bg-plum text-white shadow-soft-sm"
                     : "text-plum-600 hover:text-plum"
@@ -389,13 +394,13 @@ export function ExportTripModal({
           )}
         </div>
 
-        <div className="space-y-4 p-6">
+        <div className="perla-scroll flex-1 space-y-4 overflow-y-auto px-5 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
           {tab === "share" || !project ? (
             <>
               {/* 1. Share & Collaborate on this Trip */}
               {project && (
                 <div className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-bold text-plum">
                       <Users className="h-3.5 w-3.5 text-lavender" />
                       Share &amp; Collaborate
@@ -438,13 +443,13 @@ export function ExportTripModal({
 
                   {/* Unique Trip ID & Invite Link */}
                   <div className="mt-3 rounded-2xl border border-lilac-200 bg-lilac-50/60 p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-plum-500">
                           Unique Trip ID
                         </p>
-                        <p className="mt-0.5 font-mono text-sm font-semibold tracking-wider text-plum">
-                          {effectiveShareId || "Click below to generate Trip ID"}
+                        <p className="mt-0.5 break-all font-mono text-sm font-semibold tracking-wider text-plum">
+                          {effectiveShareId || "Tap below to generate Trip ID"}
                         </p>
                       </div>
                       <button
@@ -471,7 +476,7 @@ export function ExportTripModal({
                       type="button"
                       disabled={togglingCollab}
                       onClick={handleCopyInviteLink}
-                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-iris-grad px-4 py-2.5 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105 disabled:opacity-50"
+                      className="mt-3 flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full bg-iris-grad px-4 py-2.5 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105 disabled:opacity-50"
                     >
                       {togglingCollab ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -526,7 +531,7 @@ export function ExportTripModal({
                   travel journal together.
                 </p>
 
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <input
                     type="text"
                     value={joinCode}
@@ -535,12 +540,12 @@ export function ExportTripModal({
                       setJoinError(null);
                     }}
                     placeholder="PERLA-XXXX-XXXX"
-                    className="flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-plum placeholder:font-normal placeholder:tracking-normal placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-plum placeholder:font-normal placeholder:tracking-normal placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none sm:py-2"
                   />
                   <button
                     type="submit"
                     disabled={!joinCode.trim() || joining}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-plum px-4 py-2 text-xs font-semibold text-white transition hover:bg-lavender disabled:opacity-45"
+                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-plum px-4 py-2 text-xs font-semibold text-white transition hover:bg-lavender disabled:opacity-45 sm:min-h-0"
                   >
                     {joining ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -560,7 +565,7 @@ export function ExportTripModal({
 
               {/* 3. Import or Backup (.perla.json) */}
               {onImportProjects && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
                   <div>
                     <p className="text-xs font-bold text-plum">
                       Import or Backup Trip File
@@ -570,11 +575,11 @@ export function ExportTripModal({
                       file or save a portable JSON backup of this trip.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-lilac-100 px-3.5 py-1.5 text-[11px] font-semibold text-plum transition hover:bg-lilac-200"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-lilac-100 px-3.5 py-2 text-[11px] font-semibold text-plum transition hover:bg-lilac-200 sm:py-1.5"
                     >
                       <Upload className="h-3.5 w-3.5 text-rose-accent" />
                       Import .perla.json
@@ -583,7 +588,7 @@ export function ExportTripModal({
                       <button
                         type="button"
                         onClick={handleDownloadBackup}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white px-3.5 py-1.5 text-[11px] font-semibold text-plum transition hover:border-lavender hover:bg-lilac-50"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white px-3.5 py-2 text-[11px] font-semibold text-plum transition hover:border-lavender hover:bg-lilac-50 sm:py-1.5"
                       >
                         <Download className="h-3.5 w-3.5 text-lavender" />
                         Backup JSON
@@ -616,7 +621,7 @@ export function ExportTripModal({
               {/* 1. Permanent Custom Google Map (.kml + Google My Maps) */}
               <div className="rounded-2xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
                 <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-plum">
-                  <Map className="h-4 w-4 text-lavender" />
+                  <Map className="h-4 w-4 shrink-0 text-lavender" />
                   Permanent Google Map (.kml with All Pins &amp; Descriptions)
                 </div>
                 <p className="text-xs leading-relaxed text-plum-600">
@@ -649,10 +654,10 @@ export function ExportTripModal({
                     </span>
                     <span>
                       Open <strong className="text-plum">Google My Maps</strong>
-                      , click{" "}
+                      , tap{" "}
                       <strong className="text-plum">+ Create a New Map</strong>,
-                      then click <strong className="text-plum">Import</strong>{" "}
-                      and drop your{" "}
+                      then tap <strong className="text-plum">Import</strong>{" "}
+                      and choose your{" "}
                       <code className="rounded bg-white px-1 font-mono text-[11px]">
                         .kml
                       </code>{" "}
@@ -665,7 +670,7 @@ export function ExportTripModal({
                   <button
                     type="button"
                     onClick={handleDownloadKml}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105 sm:min-h-0"
                   >
                     {kmlDownloaded ? (
                       <>
@@ -684,7 +689,7 @@ export function ExportTripModal({
                     href="https://www.google.com/maps/d/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-4 py-2 text-xs font-semibold text-plum transition hover:border-lavender hover:bg-lilac-50"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-lilac-300 bg-white px-4 py-2 text-xs font-semibold text-plum transition hover:border-lavender hover:bg-lilac-50 sm:min-h-0"
                   >
                     <ExternalLink className="h-3.5 w-3.5 text-lavender" />
                     2. Open Google My Maps
@@ -701,21 +706,21 @@ export function ExportTripModal({
                       htmlFor="saved-gmap-url"
                       className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-plum-700"
                     >
-                      <Link2 className="h-3 w-3 text-lavender" />
+                      <Link2 className="h-3 w-3 shrink-0 text-lavender" />
                       Attach your Google My Map or Saved List link to this trip
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input
                         id="saved-gmap-url"
                         type="url"
                         value={savedMapDraft}
                         onChange={(e) => setSavedMapDraft(e.target.value)}
                         placeholder="https://www.google.com/maps/d/edit?mid=... or maps.app.goo.gl/..."
-                        className="flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-1.5 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                        className="min-w-0 flex-1 rounded-xl border border-lilac-200 bg-lilac-50/60 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none sm:py-1.5"
                       />
                       <button
                         type="submit"
-                        className="shrink-0 rounded-xl bg-plum px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-lavender"
+                        className="min-h-[40px] shrink-0 rounded-xl bg-plum px-4 py-2 text-xs font-semibold text-white transition hover:bg-lavender sm:min-h-0 sm:px-3 sm:py-1.5"
                       >
                         {savedMapToast ? "Saved!" : "Save Link"}
                       </button>

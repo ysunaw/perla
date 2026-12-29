@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MapContainer,
   Marker,
@@ -340,6 +340,7 @@ function RouteBoundsFitter({
   const map = useMap();
   useEffect(() => {
     if (!polyline || polyline.length < 2) return;
+    if (!isMapContainerVisible(map)) return;
     try {
       map.fitBounds(L.latLngBounds(polyline), {
         padding: [80, 80],
@@ -351,6 +352,18 @@ function RouteBoundsFitter({
     }
   }, [polyline, map]);
   return null;
+}
+
+function isMapContainerVisible(map: L.Map): boolean {
+  try {
+    const el = map.getContainer();
+    if (!el || el.offsetWidth === 0 || el.offsetHeight === 0) return false;
+    map.invalidateSize(false);
+    const size = map.getSize();
+    return size.x > 0 && size.y > 0;
+  } catch {
+    return false;
+  }
 }
 
 function MapController({
@@ -368,45 +381,104 @@ function MapController({
 }) {
   const map = useMap();
   const prevFitRef = useRef<string>("");
+  const pendingFocusRef = useRef<MapFocusTarget | null>(null);
+  const pendingFitRef = useRef<boolean>(false);
+
+  const applyFocus = useCallback(
+    (target: MapFocusTarget) => {
+      if (!isMapContainerVisible(map)) {
+        pendingFocusRef.current = target;
+        return;
+      }
+      pendingFocusRef.current = null;
+      try {
+        map.closePopup();
+        map.flyTo([target.lat, target.lng], 15, {
+          duration: 0.85,
+          easeLinearity: 0.25,
+        });
+      } catch {
+        // Ignore transient Leaflet animation errors
+      }
+    },
+    [map]
+  );
+
+  const applyBounds = useCallback(() => {
+    if (!isMapContainerVisible(map)) {
+      pendingFitRef.current = true;
+      return;
+    }
+    pendingFitRef.current = false;
+    try {
+      if (boundsPoints.length === 0) {
+        map.flyTo(fallbackCenter, 12, { duration: 0.7 });
+        return;
+      }
+      if (boundsPoints.length === 1) {
+        map.flyTo(boundsPoints[0], 14, { duration: 0.7 });
+        return;
+      }
+      const bounds = L.latLngBounds(boundsPoints);
+      map.fitBounds(bounds, {
+        padding: [68, 68],
+        maxZoom: 14,
+        animate: true,
+      });
+    } catch {
+      // Ignore invalid or transient Leaflet bounds errors
+    }
+  }, [boundsPoints, fallbackCenter, map]);
 
   useEffect(() => {
     if (!focusTarget) return;
-    map.closePopup();
-    map.flyTo([focusTarget.lat, focusTarget.lng], 15, {
-      duration: 0.85,
-      easeLinearity: 0.25,
-    });
+    applyFocus(focusTarget);
 
     const timer = window.setTimeout(() => {
+      if (!isMapContainerVisible(map)) return;
       const marker = markerRefs.current[`${focusTarget.kind}:${focusTarget.id}`];
       if (marker) {
-        marker.openPopup();
+        try {
+          marker.openPopup();
+        } catch {
+          // Ignore popup errors while hidden
+        }
       }
     }, 350);
 
     return () => window.clearTimeout(timer);
-  }, [focusTarget, map, markerRefs]);
+  }, [focusTarget, applyFocus, map, markerRefs]);
 
   useEffect(() => {
     if (prevFitRef.current === fitTrigger) return;
     prevFitRef.current = fitTrigger;
-    if (boundsPoints.length === 0) {
-      map.flyTo(fallbackCenter, 12, { duration: 0.7 });
-      return;
-    }
+    applyBounds();
+  }, [fitTrigger, applyBounds]);
 
-    if (boundsPoints.length === 1) {
-      map.flyTo(boundsPoints[0], 14, { duration: 0.7 });
-      return;
-    }
-
-    const bounds = L.latLngBounds(boundsPoints);
-    map.fitBounds(bounds, {
-      padding: [68, 68],
-      maxZoom: 14,
-      animate: true,
-    });
-  }, [boundsPoints, fallbackCenter, fitTrigger, map]);
+  // When switching from Plan to Map on mobile, invalidate size and apply any pending focus/bounds
+  useEffect(() => {
+    const onResize = () => {
+      if (!isMapContainerVisible(map)) return;
+      if (pendingFocusRef.current) {
+        const target = pendingFocusRef.current;
+        applyFocus(target);
+        window.setTimeout(() => {
+          const marker = markerRefs.current[`${target.kind}:${target.id}`];
+          if (marker) {
+            try {
+              marker.openPopup();
+            } catch {
+              // ignore
+            }
+          }
+        }, 380);
+      } else if (pendingFitRef.current) {
+        applyBounds();
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [map, applyFocus, applyBounds, markerRefs]);
 
   return null;
 }
@@ -421,19 +493,24 @@ function FitAllButton({
   const map = useMap();
 
   const handleFit = () => {
-    if (points.length === 0) {
-      map.flyTo(fallbackCenter, 12, { duration: 0.65 });
-      return;
+    if (!isMapContainerVisible(map)) return;
+    try {
+      if (points.length === 0) {
+        map.flyTo(fallbackCenter, 12, { duration: 0.65 });
+        return;
+      }
+      if (points.length === 1) {
+        map.flyTo(points[0], 14, { duration: 0.65 });
+        return;
+      }
+      map.fitBounds(L.latLngBounds(points), {
+        padding: [68, 68],
+        maxZoom: 14,
+        animate: true,
+      });
+    } catch {
+      // Ignore transient bounds errors
     }
-    if (points.length === 1) {
-      map.flyTo(points[0], 14, { duration: 0.65 });
-      return;
-    }
-    map.fitBounds(L.latLngBounds(points), {
-      padding: [68, 68],
-      maxZoom: 14,
-      animate: true,
-    });
   };
 
   return (
@@ -441,7 +518,7 @@ function FitAllButton({
       type="button"
       onClick={handleFit}
       title="Fit all pearls in view"
-      className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/92 px-3.5 py-1.5 text-xs font-semibold text-plum shadow-soft backdrop-blur-md transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+      className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-plum shadow-soft backdrop-blur-md transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700 sm:px-3.5"
     >
       <Compass className="h-3.5 w-3.5 text-lavender" />
       <span>Fit Map</span>
@@ -1197,8 +1274,12 @@ export default function LeafletMap({
           </>
         )}
 
-        {/* Bottom-right floating Map Style + Fit Map buttons */}
-        <div className="pointer-events-none absolute bottom-7 right-3 z-[400] flex items-center gap-1.5">
+        {/* Floating Map Style + Fit Map buttons (top-right on mobile so they never collide with bottom nav dock) */}
+        <div
+          className={`pointer-events-none absolute right-3 z-[400] flex items-center gap-1.5 lg:bottom-7 lg:top-auto ${
+            showItineraryOverlay && itinerary ? "top-16" : "top-3"
+          }`}
+        >
           <button
             type="button"
             onClick={() =>
@@ -1209,7 +1290,7 @@ export default function LeafletMap({
                 ? "Switch to Minimal Paper map style"
                 : "Switch to Pastel Editorial map style"
             }
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/92 px-3 py-1.5 text-xs font-semibold text-plum shadow-soft backdrop-blur-md transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-lilac-200 bg-white/95 px-3 py-1.5 text-xs font-semibold text-plum shadow-soft backdrop-blur-md transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
           >
             <Layers className="h-3.5 w-3.5 text-lavender" />
             <span>{mapStyle === "voyager" ? "Editorial" : "Paper"}</span>
@@ -1223,8 +1304,8 @@ export default function LeafletMap({
 
       {/* Top-center Floating Day Filter Pills */}
       {showItineraryOverlay && itinerary && (
-        <div className="pointer-events-none absolute inset-x-4 top-4 z-[450] flex justify-center">
-          <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-lilac-200 bg-white/92 p-1.5 shadow-soft backdrop-blur-md">
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-[450] flex justify-center lg:inset-x-4 lg:top-4">
+          <div className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-lilac-200 bg-white/95 p-1.5 shadow-soft backdrop-blur-md">
             <button
               type="button"
               onClick={() => onSelectDay("all")}
@@ -1265,9 +1346,9 @@ export default function LeafletMap({
         </div>
       )}
 
-      {/* Subtle Floating Map Pin Counter (tucked neatly beside zoom controls so top-right hosts the Perla Bookmark) */}
+      {/* Subtle Floating Map Pin Counter (tucked neatly beside zoom controls on desktop, top-left on mobile) */}
       {!showItineraryOverlay && (
-        <div className="pointer-events-none absolute left-14 top-3.5 z-[450] hidden items-center gap-2 rounded-full border border-lilac-200 bg-paper-cream/95 px-3.5 py-1.5 text-xs font-medium text-plum-700 shadow-soft backdrop-blur-md sm:flex">
+        <div className="pointer-events-none absolute left-3 top-3 z-[450] flex items-center gap-1.5 rounded-full border border-lilac-200 bg-paper-cream/95 px-3 py-1.5 text-[11px] font-medium text-plum-700 shadow-soft backdrop-blur-md lg:left-14 lg:top-3.5 lg:gap-2 lg:px-3.5 lg:text-xs">
           <MapPin className="h-3.5 w-3.5 text-lavender" />
           <span>
             <strong className="font-semibold text-plum">{pearls.length}</strong>{" "}
@@ -1278,19 +1359,20 @@ export default function LeafletMap({
               <span className="text-lilac-300">·</span>
               <span className="inline-flex items-center gap-1 text-lavender-700">
                 <Sparkles className="h-3 w-3" />
-                <strong>{hiddenPearls.length}</strong> along way
+                <strong>{hiddenPearls.length}</strong>{" "}
+                <span className="hidden sm:inline">along way</span>
               </span>
             </>
           )}
         </div>
       )}
 
-      {/* Bottom-left Walk / Subway / Drive Navigation Dock */}
+      {/* Bottom Walk / Subway / Drive Navigation Dock */}
       {pearls.length > 0 && (
-        <div className="pointer-events-auto absolute bottom-5 left-3 z-[450] flex flex-col gap-2">
+        <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-[450] flex flex-col items-start gap-2 lg:bottom-5 lg:right-auto">
           {/* Expandable Point-to-Point Route Navigator Drawer */}
           {navOpen && navPoints.length >= 2 && (
-            <div className="w-[330px] max-w-[calc(100vw-24px)] rounded-2xl border border-lilac-200 bg-paper-cream/96 p-3 shadow-soft backdrop-blur-md">
+            <div className="pointer-events-auto w-full rounded-2xl border border-lilac-200 bg-paper-cream/98 p-3 shadow-soft-hover backdrop-blur-md sm:w-[340px]">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-plum">
                   <Navigation className="h-3.5 w-3.5 text-lavender" />
@@ -1303,19 +1385,19 @@ export default function LeafletMap({
                     setActiveRoute(null);
                   }}
                   aria-label="Close route navigator"
-                  className="rounded-full p-1 text-plum-500 transition hover:bg-lilac-100 hover:text-plum"
+                  className="rounded-full p-1.5 text-plum-500 transition hover:bg-lilac-100 hover:text-plum"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
 
               <div className="flex items-center gap-1.5">
-                <div className="flex-1 space-y-1.5">
+                <div className="min-w-0 flex-1 space-y-1.5">
                   <select
                     aria-label="Route origin"
                     value={originId}
                     onChange={(e) => setOriginId(e.target.value)}
-                    className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-plum focus:border-lavender focus:outline-none"
+                    className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
                   >
                     {navPoints.map((pt) => (
                       <option key={pt.id} value={pt.id}>
@@ -1327,7 +1409,7 @@ export default function LeafletMap({
                     aria-label="Route destination"
                     value={destId}
                     onChange={(e) => setDestId(e.target.value)}
-                    className="w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-plum focus:border-lavender focus:outline-none"
+                    className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
                   >
                     {navPoints.map((pt) => (
                       <option key={pt.id} value={pt.id}>
@@ -1345,7 +1427,7 @@ export default function LeafletMap({
                     setDestId(prevOrig);
                   }}
                   title="Swap origin and destination"
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-lilac-200 bg-white text-plum-600 transition hover:border-lavender hover:text-lavender"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-lilac-200 bg-white text-plum-600 transition hover:border-lavender hover:text-lavender"
                 >
                   <ArrowUpDown className="h-3.5 w-3.5" />
                 </button>
@@ -1364,7 +1446,7 @@ export default function LeafletMap({
                       <span className="text-xs font-bold text-plum">
                         {activeRoute.summary}
                       </span>
-                      <span className="rounded-full bg-lilac-100 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-lavender-700">
+                      <span className="shrink-0 rounded-full bg-lilac-100 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-lavender-700">
                         {activeRoute.provider === "google"
                           ? "Google"
                           : activeRoute.provider === "osrm"
@@ -1389,7 +1471,7 @@ export default function LeafletMap({
                         </p>
                       )}
                     {activeOriginPt && activeDestPt && (
-                      <div className="flex items-center justify-between border-t border-lilac-100 pt-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-lilac-100 pt-1.5">
                         <span className="text-[10px] text-plum-500">
                           {activeRoute.distanceKm} km actual path
                         </span>
@@ -1401,7 +1483,7 @@ export default function LeafletMap({
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-0.5 text-[10px] font-bold text-white transition hover:bg-lavender-700"
+                          className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-1 text-[10px] font-bold text-white transition hover:bg-lavender-700"
                         >
                           Google Maps Turn-by-Turn
                           <ExternalLink className="h-2.5 w-2.5" />
@@ -1420,12 +1502,12 @@ export default function LeafletMap({
 
           {/* Itinerary Active Mode Travel Summary Pill */}
           {itineraryModeSummary && !navOpen && (
-            <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-lilac-200 bg-paper-cream/95 px-3 py-1 text-[10.5px] font-semibold text-plum shadow-soft-sm backdrop-blur-md">
-              <span className="text-lavender-700">
+            <div className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-lilac-200 bg-paper-cream/95 px-3 py-1 text-[10.5px] font-semibold text-plum shadow-soft-sm backdrop-blur-md">
+              <span className="shrink-0 text-lavender-700">
                 {selectedDay === "all" ? "Full trip" : `Day ${selectedDay}`}
               </span>
               <span className="text-lilac-300">·</span>
-              <span>
+              <span className="truncate">
                 ~{itineraryModeSummary.totalMins} min ({itineraryModeSummary.totalKm} km) by{" "}
                 {travelMode}
               </span>
@@ -1433,7 +1515,7 @@ export default function LeafletMap({
           )}
 
           {/* Main Floating Walk / Subway / Drive Bar */}
-          <div className="flex w-fit flex-nowrap items-center gap-1 whitespace-nowrap rounded-full border border-lilac-200 bg-paper-cream/96 p-1 shadow-soft backdrop-blur-md">
+          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-2xl border border-lilac-200 bg-paper-cream/96 p-1 shadow-soft backdrop-blur-md sm:flex-nowrap sm:gap-1 sm:rounded-full">
             {(
               [
                 { id: "walk", label: "Walk", Icon: Footprints },
@@ -1458,7 +1540,7 @@ export default function LeafletMap({
                       ? `${label} (Recommended for ${destination})`
                       : `Navigate by ${label}`
                   }
-                  className={`relative inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  className={`relative inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[10.5px] font-semibold transition sm:px-2.5 sm:py-1 sm:text-[11px] ${
                     active
                       ? "bg-plum text-white shadow-soft-sm"
                       : "text-plum-700 hover:bg-lilac-100"
@@ -1483,7 +1565,7 @@ export default function LeafletMap({
                 type="button"
                 onClick={() => setShowStations((v) => !v)}
                 title="Toggle nearby subway & rail station pins"
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[10.5px] font-semibold transition sm:px-2.5 sm:py-1 ${
                   showStations
                     ? "bg-lilac-200/90 text-plum"
                     : "text-plum-600 hover:bg-lilac-100"
@@ -1492,7 +1574,8 @@ export default function LeafletMap({
                 <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-lavender text-[8px] font-bold text-white">
                   M
                 </span>
-                <span>Stations</span>
+                <span className="sm:hidden">Metro</span>
+                <span className="hidden sm:inline">Stations</span>
               </button>
             )}
 
@@ -1500,7 +1583,7 @@ export default function LeafletMap({
               <button
                 type="button"
                 onClick={() => setNavOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[10.5px] font-semibold transition sm:px-2.5 sm:py-1 sm:text-[11px] ${
                   navOpen
                     ? "bg-lavender text-white shadow-soft-sm"
                     : "border border-lilac-200 bg-white text-plum hover:border-lavender hover:text-lavender-700"
@@ -1516,13 +1599,13 @@ export default function LeafletMap({
 
       {/* Gentle Empty Map Nudge for brand-new Travel Projects */}
       {pearls.length === 0 && (
-        <div className="pointer-events-none absolute bottom-10 left-1/2 z-[450] -translate-x-1/2">
-          <div className="rounded-2xl border border-lilac-200 bg-white/92 px-4 py-2.5 text-center shadow-soft backdrop-blur-md">
+        <div className="pointer-events-none absolute inset-x-4 bottom-6 z-[450] flex justify-center lg:inset-x-auto lg:bottom-10 lg:left-1/2 lg:-translate-x-1/2">
+          <div className="rounded-2xl border border-lilac-200 bg-white/95 px-4 py-2.5 text-center shadow-soft backdrop-blur-md">
             <p className="font-display text-sm font-medium text-plum">
               Fresh Canvas · {destination}
             </p>
             <p className="text-[11px] text-plum-600">
-              Shuck your first spot on the left to add Pearl #1
+              Add your first spot in the Pearls tab to drop Pearl #1
             </p>
           </div>
         </div>

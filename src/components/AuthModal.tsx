@@ -188,23 +188,28 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-[1100] flex items-center justify-center bg-plum/35 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1100] flex items-end justify-center bg-plum/35 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={user ? "Your perla Account & Database" : "Sign in to perla"}
     >
-      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-lilac-200 bg-white shadow-soft-hover">
+      <div className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-b-0 border-lilac-200 bg-white shadow-soft-hover sm:max-h-[90vh] sm:rounded-3xl sm:border-b">
+        {/* Mobile sheet grab handle */}
+        <div className="flex justify-center bg-pearl-mist/60 pt-2 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-lilac-300/80" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lilac-200 bg-pearl-mist/60 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-sm font-bold text-lavender shadow-soft-sm">
+        <div className="flex shrink-0 items-center justify-between border-b border-lilac-200 bg-pearl-mist/60 px-5 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-sm font-bold text-lavender shadow-soft-sm">
               {user ? initials || <User className="h-4 w-4" /> : <Database className="h-4 w-4" />}
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-semibold text-plum-600">
                 {user ? "Personal Travel Database" : "Your perla Account"}
               </p>
-              <h2 className="font-display text-2xl font-normal leading-tight text-plum">
+              <h2 className="truncate font-display text-xl font-normal leading-tight text-plum sm:text-2xl">
                 {user ? user.displayName : mode === "signin" ? "Welcome back" : "Create your account"}
               </h2>
             </div>
@@ -214,13 +219,13 @@ export function AuthModal({
             type="button"
             onClick={onClose}
             aria-label="Close account modal"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-plum transition hover:bg-white"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/90 text-plum transition hover:bg-white sm:h-8 sm:w-8"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="p-6">
+        <div className="perla-scroll flex-1 overflow-y-auto px-5 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6">
           {!user ? (
             <>
               {/* Sign In / Create Account Switcher */}
@@ -413,7 +418,7 @@ export function AuthModal({
                 {editingProfile && (
                   <form
                     onSubmit={handleSaveProfileName}
-                    className="mt-2.5 flex items-center gap-1.5"
+                    className="mt-2.5 flex flex-wrap items-center gap-1.5"
                   >
                     <input
                       type="text"
@@ -421,27 +426,29 @@ export function AuthModal({
                       onChange={(e) => setProfileNameDraft(e.target.value)}
                       placeholder="Display name"
                       maxLength={60}
-                      className="flex-1 rounded-xl border border-lilac-200 bg-white px-2.5 py-1.5 text-xs text-plum focus:border-lavender focus:outline-none"
+                      className="min-w-[140px] flex-1 rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs text-plum focus:border-lavender focus:outline-none sm:py-1.5"
                     />
-                    <button
-                      type="submit"
-                      disabled={savingProfile || !profileNameDraft.trim()}
-                      className="inline-flex items-center gap-1 rounded-full bg-lavender px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-lavender-700 disabled:opacity-50"
-                    >
-                      {savingProfile ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Check className="h-3 w-3" />
-                      )}
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingProfile(false)}
-                      className="rounded-full px-2 py-1 text-[11px] text-plum-600 hover:bg-white"
-                    >
-                      Cancel
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="submit"
+                        disabled={savingProfile || !profileNameDraft.trim()}
+                        className="inline-flex items-center gap-1 rounded-full bg-lavender px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-lavender-700 disabled:opacity-50"
+                      >
+                        {savingProfile ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Check className="h-3 w-3" />
+                        )}
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingProfile(false)}
+                        className="rounded-full px-2.5 py-1.5 text-[11px] text-plum-600 hover:bg-white"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </form>
                 )}
 
