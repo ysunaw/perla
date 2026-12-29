@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const savedToDisk = saveLocalGeminiApiKey(apiKey);
+    const savedToDisk = saveLocalGeminiApiKey(apiKey, check.model);
     return NextResponse.json({
       ok: true,
       configured: true,

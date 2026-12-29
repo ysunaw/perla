@@ -18,20 +18,9 @@ export type GeminiToolConfig =
 
 const DEPRECATED_MODEL_PREFIXES = ["gemini-2.5", "gemini-2.0", "gemini-1.5", "gemini-1.0"];
 
-export function getGeminiModel(): string {
-  const configured = process.env.GEMINI_MODEL?.trim();
-  if (!configured) return DEFAULT_GEMINI_MODEL;
-  if (
-    DEPRECATED_MODEL_PREFIXES.some((prefix) =>
-      configured.toLowerCase().startsWith(prefix)
-    )
-  ) {
-    return DEFAULT_GEMINI_MODEL;
-  }
-  return configured;
-}
+export const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
-function readEnvLocalKey(): string | undefined {
+function readEnvLocalVar(varNames: string[]): string | undefined {
   try {
     const envPath = path.join(process.cwd(), ".env.local");
     if (!fs.existsSync(envPath)) return undefined;
@@ -42,7 +31,7 @@ function readEnvLocalKey(): string | undefined {
       const eq = trimmed.indexOf("=");
       if (eq === -1) continue;
       const k = trimmed.slice(0, eq).trim();
-      if (k === "GEMINI_API_KEY" || k === "GOOGLE_API_KEY") {
+      if (varNames.includes(k)) {
         const val = trimmed
           .slice(eq + 1)
           .trim()
@@ -56,11 +45,25 @@ function readEnvLocalKey(): string | undefined {
   return undefined;
 }
 
+export function getGeminiModel(): string {
+  const configured =
+    process.env.GEMINI_MODEL?.trim() || readEnvLocalVar(["GEMINI_MODEL"]);
+  if (!configured) return DEFAULT_GEMINI_MODEL;
+  if (
+    DEPRECATED_MODEL_PREFIXES.some((prefix) =>
+      configured.toLowerCase().startsWith(prefix)
+    )
+  ) {
+    return DEFAULT_GEMINI_MODEL;
+  }
+  return configured;
+}
+
 export function getGeminiApiKey(): string | undefined {
   const key =
     process.env.GEMINI_API_KEY?.trim() ||
     process.env.GOOGLE_API_KEY?.trim() ||
-    readEnvLocalKey();
+    readEnvLocalVar(["GEMINI_API_KEY", "GOOGLE_API_KEY"]);
   if (!key || key.length < 10 || key.startsWith("your_")) {
     return undefined;
   }
@@ -73,11 +76,16 @@ export function isGeminiConfigured(): boolean {
 
 /**
  * Persists a verified GEMINI_API_KEY into `.env.local` (gitignored) and live process.env
- * so local development switches to live Gemini 4 immediately without restarting Next.js.
+ * so local development switches to live Gemini immediately without restarting Next.js.
  */
-export function saveLocalGeminiApiKey(apiKey: string): boolean {
+export function saveLocalGeminiApiKey(
+  apiKey: string,
+  verifiedModel?: string
+): boolean {
   const cleaned = apiKey.trim();
+  const modelToSave = verifiedModel?.trim() || getGeminiModel();
   process.env.GEMINI_API_KEY = cleaned;
+  process.env.GEMINI_MODEL = modelToSave;
   try {
     const envPath = path.join(process.cwd(), ".env.local");
     const existing = fs.existsSync(envPath)
@@ -85,14 +93,15 @@ export function saveLocalGeminiApiKey(apiKey: string): boolean {
       : "";
     const lines = existing
       .split(/\r?\n/)
-      .filter((line) => !/^\s*(GEMINI_API_KEY|GOOGLE_API_KEY)\s*=/.test(line));
+      .filter(
+        (line) =>
+          !/^\s*(GEMINI_API_KEY|GOOGLE_API_KEY|GEMINI_MODEL)\s*=/.test(line)
+      );
     while (lines.length > 0 && lines[lines.length - 1].trim() === "") {
       lines.pop();
     }
     lines.push(`GEMINI_API_KEY=${cleaned}`);
-    if (!lines.some((line) => /^\s*GEMINI_MODEL\s*=/.test(line))) {
-      lines.push(`GEMINI_MODEL=${DEFAULT_GEMINI_MODEL}`);
-    }
+    lines.push(`GEMINI_MODEL=${modelToSave}`);
     fs.writeFileSync(envPath, `${lines.join("\n")}\n`, "utf8");
     return true;
   } catch {
@@ -127,42 +136,90 @@ function getClient(explicitApiKey?: string): GoogleGenAI {
   return new GoogleGenAI({ apiKey });
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms);
+    promise
+      .then((val) => {
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
+function isRetryableModelError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return (
+    msg.includes("timed out") ||
+    msg.includes("high demand") ||
+    msg.includes("service_unavailable") ||
+    msg.includes("503") ||
+    msg.includes("429") ||
+    msg.includes("rate limit") ||
+    msg.includes("quota") ||
+    msg.includes("overloaded")
+  );
+}
+
+function getCandidateModels(): string[] {
+  const primary = getGeminiModel();
+  const list = [primary, FALLBACK_GEMINI_MODEL];
+  return Array.from(new Set(list));
+}
+
 /**
- * Verifies a Gemini API key by running a minimal `gemini-4-hydrogen` Interactions API call.
+ * Verifies a Gemini API key by running a minimal Interactions API call,
+ * automatically falling back to gemini-3.5-flash-lite if the primary model
+ * is experiencing Free Tier demand spikes.
  */
 export async function testGeminiConnection(
   apiKey?: string
 ): Promise<{ ok: true; model: string } | { ok: false; error: string }> {
-  try {
-    const ai = getClient(apiKey);
-    const model = getGeminiModel();
-    const interaction = await ai.interactions.create({
-      model,
-      input: "Reply with the single word: ready",
-      store: false,
-      generation_config: {
-        temperature: 0,
-        max_output_tokens: 16,
-      },
-    });
-    if (interaction.output_text) {
+  const ai = getClient(apiKey);
+  const candidates = getCandidateModels();
+  let lastError = "Could not verify your Gemini API key.";
+
+  for (const model of candidates) {
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model,
+          input: "Reply with the single word: ready",
+          store: false,
+          generation_config: {
+            temperature: 0,
+            max_output_tokens: 64,
+          },
+        }),
+        7000,
+        model
+      );
+      if (interaction.output_text || interaction.status === "completed") {
+        return { ok: true, model };
+      }
       return { ok: true, model };
-    }
-    return { ok: true, model };
-  } catch (err) {
-    return {
-      ok: false,
-      error:
+    } catch (err) {
+      lastError =
         err instanceof Error
           ? err.message
-          : "Could not verify your Gemini API key.",
-    };
+          : "Could not verify your Gemini API key.";
+      if (!isRetryableModelError(err)) {
+        return { ok: false, error: lastError };
+      }
+    }
   }
+
+  return { ok: false, error: lastError };
 }
 
 /**
- * Generates strict structured JSON from Gemini 4 using the modern Interactions API
- * (`client.interactions.create`) with optional Google Search / URL Context / Google Maps tools.
+ * Generates strict structured JSON from Gemini using the modern Interactions API
+ * (`client.interactions.create`) with optional Google Search / URL Context / Google Maps tools,
+ * automatically falling back to gemini-3.5-flash-lite if the primary model is throttled/busy.
  */
 export async function generateStructuredJson<T>(options: {
   systemInstruction: string;
@@ -173,40 +230,75 @@ export async function generateStructuredJson<T>(options: {
   apiKey?: string;
 }): Promise<T> {
   const ai = getClient(options.apiKey);
-  const model = getGeminiModel();
+  const candidates = getCandidateModels();
+  const hasTools = Boolean(options.tools && options.tools.length > 0);
+  let lastErr: unknown;
 
-  const interaction = await ai.interactions.create({
-    model,
-    system_instruction: options.systemInstruction,
-    input: options.prompt,
-    ...(options.tools && options.tools.length > 0
-      ? { tools: options.tools }
-      : {}),
-    generation_config: {
-      temperature: options.temperature ?? 0.35,
-    },
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: options.responseSchema,
-    },
-    store: false,
-  });
-
-  const rawText = interaction.output_text?.trim();
-  if (!rawText) {
-    throw new Error("Gemini returned an empty response.");
+  // Build ordered attempts:
+  // 1. Primary configured model (with tools if requested, quick timeout so Free Tier doesn't stall)
+  // 2. Same/fallback model without external search tools (fast ~1-2s structured JSON)
+  const attempts: { model: string; useTools: boolean; timeoutMs: number }[] = [];
+  for (const model of candidates) {
+    if (hasTools) {
+      attempts.push({ model, useTools: true, timeoutMs: 9000 });
+    }
+    attempts.push({ model, useTools: false, timeoutMs: 20000 });
   }
 
-  const cleaned = rawText
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/```$/i, "")
-    .trim();
+  for (let i = 0; i < attempts.length; i++) {
+    const { model, useTools, timeoutMs } = attempts[i];
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model,
+          system_instruction: options.systemInstruction,
+          input: options.prompt,
+          ...(useTools && options.tools ? { tools: options.tools } : {}),
+          generation_config: {
+            temperature: options.temperature ?? 0.35,
+          },
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: options.responseSchema,
+          },
+          store: false,
+        }),
+        timeoutMs,
+        `${model}${useTools ? "+tools" : ""}`
+      );
 
-  try {
-    return JSON.parse(cleaned) as T;
-  } catch {
-    throw new Error("Gemini returned malformed JSON. Please try again.");
+      const rawText = interaction.output_text?.trim();
+      if (!rawText) {
+        throw new Error("Gemini returned an empty response.");
+      }
+
+      const cleaned = rawText
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/```$/i, "")
+        .trim();
+
+      try {
+        return JSON.parse(cleaned) as T;
+      } catch {
+        throw new Error("Gemini returned malformed JSON. Please try again.");
+      }
+    } catch (err) {
+      lastErr = err;
+      const msg = (err instanceof Error ? err.message : String(err)).toLowerCase();
+      const canFallback =
+        i < attempts.length - 1 &&
+        (isRetryableModelError(err) ||
+          (useTools && (msg.includes("tool") || msg.includes("search") || msg.includes("grounding"))));
+      if (canFallback) {
+        continue;
+      }
+      throw err;
+    }
   }
+
+  throw lastErr instanceof Error
+    ? lastErr
+    : new Error("Gemini request failed. Please try again.");
 }
