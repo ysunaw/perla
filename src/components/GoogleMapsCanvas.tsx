@@ -16,6 +16,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   getDestinationTransitProfile,
 } from "@/lib/transitGuide";
+import { JournalSelect } from "./JournalSelect";
 
 declare global {
   interface Window {
@@ -410,28 +411,30 @@ export default function GoogleMapsCanvas({
               </button>
             </div>
             <div className="space-y-1.5">
-              <select
+              <JournalSelect
+                ariaLabel="Route origin"
+                variant="compact"
+                prefixLabel="From"
                 value={originId}
-                onChange={(e) => setOriginId(e.target.value)}
-                className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs text-plum"
-              >
-                {navPoints.map((pt) => (
-                  <option key={pt.id} value={pt.id}>
-                    From: {pt.label}
-                  </option>
-                ))}
-              </select>
-              <select
+                onChange={setOriginId}
+                options={navPoints.map((pt) => ({
+                  value: pt.id,
+                  label: pt.label,
+                  swatchColor: pt.id === "hotel" ? "#D99B1C" : "#7251FF",
+                }))}
+              />
+              <JournalSelect
+                ariaLabel="Route destination"
+                variant="compact"
+                prefixLabel="To"
                 value={destId}
-                onChange={(e) => setDestId(e.target.value)}
-                className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs text-plum"
-              >
-                {navPoints.map((pt) => (
-                  <option key={pt.id} value={pt.id}>
-                    To: {pt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setDestId}
+                options={navPoints.map((pt) => ({
+                  value: pt.id,
+                  label: pt.label,
+                  swatchColor: pt.id === "hotel" ? "#D99B1C" : "#E24E8F",
+                }))}
+              />
             </div>
             {routeSummary && (
               <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-lilac-100/80 px-2.5 py-1.5 text-[11px] font-semibold text-plum">

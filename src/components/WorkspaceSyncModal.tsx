@@ -16,7 +16,11 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { generateShareId, TravelProject } from "@/types/perla";
+import {
+  generateShareId,
+  PROJECT_ACCENTS,
+  TravelProject,
+} from "@/types/perla";
 import {
   buildWorkspaceBackup,
   parseWorkspaceBackup,
@@ -27,6 +31,7 @@ import {
 } from "@/lib/collabClient";
 import { useAuth } from "@/hooks/useAuth";
 import { CityStampIcon } from "./CityStampIcon";
+import { JournalSelect } from "./JournalSelect";
 
 interface WorkspaceSyncModalProps {
   open: boolean;
@@ -264,25 +269,32 @@ export function WorkspaceSyncModal({
               </div>
 
               {/* Select Folder */}
-              <div className="flex items-center gap-2 rounded-xl border border-lilac-200 bg-lilac-50/70 px-2.5 py-2">
-                <CityStampIcon
-                  stamp={shareTarget.emoji}
-                  destination={shareTarget.destination}
-                  name={shareTarget.name}
-                  size={22}
-                />
-                <select
-                  aria-label="Choose trip to share"
+              <div className="flex items-center gap-2">
+                <span className="perla-stamp-2d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl p-1">
+                  <CityStampIcon
+                    stamp={shareTarget.emoji}
+                    destination={shareTarget.destination}
+                    name={shareTarget.name}
+                    size={22}
+                  />
+                </span>
+                <JournalSelect
+                  ariaLabel="Choose trip to share"
+                  className="min-w-0 flex-1"
                   value={shareTarget.id}
-                  onChange={(e) => setSelectedProjectId(e.target.value)}
-                  className="w-full bg-transparent text-xs font-semibold text-plum focus:outline-none"
-                >
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.pearls.length} pearls)
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedProjectId}
+                  options={projects.map((p) => {
+                    const acc =
+                      PROJECT_ACCENTS[p.accent] || PROJECT_ACCENTS.violet;
+                    return {
+                      value: p.id,
+                      label: p.name,
+                      subtitle: p.destination,
+                      badge: `${p.pearls.length}p`,
+                      swatchColor: acc.inkAccent,
+                    };
+                  })}
+                />
               </div>
 
               {/* Allow Others to Collaborate Toggle */}

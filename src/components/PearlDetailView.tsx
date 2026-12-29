@@ -24,6 +24,8 @@ import {
   Pearl,
   PearlCategory,
   PearlNearbyRecommendation,
+  PROJECT_ACCENTS,
+  ProjectAccent,
   ProjectBrief,
 } from "@/types/perla";
 import { getPearlInsightsApi } from "@/lib/apiClient";
@@ -36,6 +38,12 @@ import {
   formatDistanceFromHotel,
   haversineDistanceKm,
 } from "@/lib/urlResolver";
+import {
+  getCategoryStampStyle,
+  getCategorySwatchColor,
+  HandDrawnUnderline,
+} from "./JournalOrnaments";
+import { JournalSelect } from "./JournalSelect";
 
 const CATEGORIES: PearlCategory[] = [
   "Coffee & Tea",
@@ -48,6 +56,12 @@ const CATEGORIES: PearlCategory[] = [
   "Shopping & Craft",
 ];
 
+const CATEGORY_SELECT_OPTIONS = CATEGORIES.map((cat) => ({
+  value: cat,
+  label: cat,
+  swatchColor: getCategorySwatchColor(cat),
+}));
+
 const NOTE_PROMPTS = [
   { label: "+ Order", snippet: "• What to order: " },
   { label: "+ Booking", snippet: "• Hours / reservation: " },
@@ -55,23 +69,12 @@ const NOTE_PROMPTS = [
   { label: "+ Tip", snippet: "• Note to self: " },
 ];
 
-function getCategoryPillStyle(category: string): string {
-  const c = category.toLowerCase();
-  if (c.includes("coffee")) return "bg-matcha-soft text-matcha-ink";
-  if (c.includes("dining") || c.includes("food"))
-    return "bg-peach-soft text-peach-ink";
-  if (c.includes("nightlife")) return "bg-rose-soft text-rose-ink";
-  if (c.includes("architecture")) return "bg-sky-soft text-sky-ink";
-  if (c.includes("culture")) return "bg-lilac-200 text-plum";
-  if (c.includes("nature")) return "bg-matcha-soft text-matcha-ink";
-  return "bg-butter-soft text-butter-ink";
-}
-
 interface PearlDetailViewProps {
   pearl: Pearl;
   pearlNumber: number;
   allPearls: Pearl[];
   projectBrief: ProjectBrief;
+  accent?: ProjectAccent;
   onBack: () => void;
   onShowOnMap?: (pearl: Pearl) => void;
   onSelectOtherPearl: (pearl: Pearl) => void;
@@ -89,6 +92,7 @@ export function PearlDetailView({
   pearlNumber,
   allPearls,
   projectBrief,
+  accent = "violet",
   onBack,
   onShowOnMap,
   onSelectOtherPearl,
@@ -97,6 +101,8 @@ export function PearlDetailView({
   onDeletePearl,
   onAiModeDetected,
 }: PearlDetailViewProps) {
+  const palette = PROJECT_ACCENTS[accent] || PROJECT_ACCENTS.violet;
+
   const [notesDraft, setNotesDraft] = useState(pearl.personalNotes || "");
   const [notesSaved, setNotesSaved] = useState(false);
   const notesTimerRef = useRef<number | null>(null);
@@ -285,7 +291,7 @@ export function PearlDetailView({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-lilac-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-plum shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border-[1.5px] border-plum/40 bg-paper-cream px-3 py-1.5 text-xs font-semibold text-plum shadow-[2px_2px_0_0_rgba(38,22,62,0.08)] transition hover:border-plum hover:bg-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Pearls
@@ -296,19 +302,22 @@ export function PearlDetailView({
             <button
               type="button"
               onClick={() => onShowOnMap(pearl)}
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1.5 text-xs font-semibold text-lavender-700 transition hover:border-lavender hover:bg-lilac-100 lg:hidden"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border-[1.5px] border-plum/35 bg-paper-cream px-3 py-1.5 text-xs font-semibold text-plum shadow-[2px_2px_0_0_rgba(38,22,62,0.07)] transition hover:border-plum hover:bg-white lg:hidden"
             >
-              <MapPin className="h-3.5 w-3.5" />
+              <MapPin
+                className="h-3.5 w-3.5"
+                style={{ color: palette.inkAccent }}
+              />
               Map
             </button>
           )}
           <button
             type="button"
             onClick={() => setIsEditing((v) => !v)}
-            className={`inline-flex min-h-[36px] items-center gap-1 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition sm:text-[11px] ${
+            className={`inline-flex min-h-[34px] items-center gap-1 rounded-xl border-[1.5px] px-3 py-1.5 text-xs font-semibold shadow-[2px_2px_0_0_rgba(38,22,62,0.07)] transition sm:text-[11px] ${
               isEditing
-                ? "border-lavender bg-lavender text-white"
-                : "border-lilac-200 bg-white text-plum-700 hover:border-lavender hover:bg-lilac-50"
+                ? "border-plum bg-lavender text-white"
+                : "border-plum/35 bg-paper-cream text-plum hover:border-plum hover:bg-white"
             }`}
           >
             <Edit3 className="h-3.5 w-3.5 sm:h-3 sm:w-3" />
@@ -322,7 +331,7 @@ export function PearlDetailView({
             }}
             aria-label={`Delete ${pearl.name}`}
             title="Delete this Pearl"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-lilac-200 bg-white text-plum-600 transition hover:border-rose-accent/40 hover:bg-rose-soft hover:text-rose-ink sm:h-8 sm:w-8"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border-[1.5px] border-plum/30 bg-paper-cream text-plum-600 shadow-[2px_2px_0_0_rgba(38,22,62,0.06)] transition hover:border-rose-ink/60 hover:bg-rose-soft hover:text-rose-ink"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -333,9 +342,9 @@ export function PearlDetailView({
       {isEditing ? (
         <form
           onSubmit={handleSaveEdit}
-          className="rounded-3xl border-2 border-lavender bg-white p-4 shadow-soft sm:p-5"
+          className="rounded-2xl border-[1.5px] border-plum bg-paper-cream p-4 shadow-[4px_4px_0_0_rgba(38,22,62,0.14)] sm:p-5"
         >
-          <p className="mb-3 font-display text-xl font-normal text-plum">
+          <p className="mb-3 border-b border-dashed border-plum/20 pb-2 font-display text-xl font-normal text-plum">
             Edit Pearl Details
           </p>
           <div className="grid grid-cols-1 gap-3">
@@ -350,7 +359,7 @@ export function PearlDetailView({
                   setEditDraft({ ...editDraft, name: e.target.value })
                 }
                 placeholder="Spot name"
-                className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-sm font-medium text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-sm font-medium text-plum focus:border-plum focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -366,26 +375,21 @@ export function PearlDetailView({
                     setEditDraft({ ...editDraft, neighborhood: e.target.value })
                   }
                   placeholder="Neighborhood"
-                  className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-plum-700">
                   Category
                 </label>
-                <select
+                <JournalSelect
+                  ariaLabel="Category"
                   value={editDraft.category}
-                  onChange={(e) =>
-                    setEditDraft({ ...editDraft, category: e.target.value })
+                  onChange={(nextCat) =>
+                    setEditDraft({ ...editDraft, category: nextCat })
                   }
-                  className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum focus:border-lavender focus:outline-none"
-                >
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
+                  options={CATEGORY_SELECT_OPTIONS}
+                />
               </div>
             </div>
 
@@ -407,7 +411,7 @@ export function PearlDetailView({
                     })
                   }
                   placeholder="Minutes"
-                  className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 font-mono text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 font-mono text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                 />
               </div>
               <div>
@@ -421,7 +425,7 @@ export function PearlDetailView({
                     setEditDraft({ ...editDraft, vibeTags: e.target.value })
                   }
                   placeholder="Tags (comma-separated)"
-                  className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                 />
               </div>
             </div>
@@ -437,7 +441,7 @@ export function PearlDetailView({
                   setEditDraft({ ...editDraft, summary: e.target.value })
                 }
                 placeholder="Summary"
-                className="w-full resize-none rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                className="w-full resize-none rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -452,7 +456,7 @@ export function PearlDetailView({
                   setEditDraft({ ...editDraft, websiteUrl: e.target.value })
                 }
                 placeholder="https://… (optional)"
-                className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-plum focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -467,22 +471,22 @@ export function PearlDetailView({
                   setEditDraft({ ...editDraft, sourceUrl: e.target.value })
                 }
                 placeholder="Maps, IG, TikTok, or blog URL"
-                className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-plum focus:bg-white focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col-reverse gap-2 border-t border-lilac-100 pt-3 sm:flex-row sm:justify-end">
+          <div className="mt-4 flex flex-col-reverse gap-2 border-t border-dashed border-plum/20 pt-3 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={() => setIsEditing(false)}
-              className="min-h-[40px] rounded-full border border-lilac-200 px-4 py-2 text-xs font-semibold text-plum-600 hover:bg-lilac-50 sm:min-h-0 sm:border-0"
+              className="min-h-[38px] rounded-xl border border-plum/30 bg-white px-4 py-1.5 text-xs font-semibold text-plum-700 hover:border-plum hover:text-plum sm:min-h-0"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-lavender px-5 py-2 text-xs font-semibold text-white shadow-soft-sm hover:bg-lavender-700 sm:min-h-0"
+              className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-plum/85 bg-lavender px-5 py-1.5 text-xs font-bold text-white shadow-[2px_2px_0_0_rgba(38,22,62,0.2)] transition hover:brightness-105 sm:min-h-0"
             >
               <Check className="h-3.5 w-3.5" />
               Save Changes
@@ -490,46 +494,72 @@ export function PearlDetailView({
           </div>
         </form>
       ) : (
-        <section className="relative rounded-3xl border border-lilac-200 bg-white p-4 shadow-soft sm:p-5">
-          {/* Subtle decorative washi tape */}
+        <section className="perla-folder-page relative mt-1 rounded-2xl border-[1.5px] border-plum/70 py-4 pl-8 pr-4 shadow-[4px_4px_0_0_rgba(38,22,62,0.10)] sm:py-5 sm:pl-9 sm:pr-5">
+          <div
+            aria-hidden="true"
+            className="perla-notebook-grain pointer-events-none absolute inset-0 rounded-2xl"
+          />
+          {/* Patterned flat 2D washi tape */}
           <span
             aria-hidden="true"
-            className="perla-washi-lilac pointer-events-none absolute -top-2 left-8 h-3.5 w-16 -rotate-1"
+            className={`perla-tape-flat ${palette.tapeBg} ${palette.tapePattern} pointer-events-none absolute -top-2.5 left-8 h-4 w-20 -rotate-1`}
           />
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="relative flex flex-wrap items-center gap-1.5">
             <span className="font-mono text-[10px] font-semibold text-plum-400">
               #{String(pearlNumber).padStart(2, "0")}
             </span>
             <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getCategoryPillStyle(
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getCategoryStampStyle(
                 pearl.category
               )}`}
             >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full border border-plum/40"
+                style={{
+                  backgroundColor: getCategorySwatchColor(pearl.category),
+                }}
+              />
               {pearl.category}
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-plum-600">
-              <MapPin className="h-3 w-3 shrink-0 text-lavender" />
+              <MapPin
+                className="h-3 w-3 shrink-0"
+                style={{ color: palette.inkAccent }}
+              />
               {pearl.neighborhood}
             </span>
           </div>
 
-          <h2 className="mt-2 break-words font-pearl text-[26px] font-normal italic leading-tight text-plum sm:text-[30px]">
+          <h2 className="relative mt-2 break-words font-pearl text-[26px] font-normal italic leading-tight text-plum sm:text-[30px]">
             {pearl.name}
           </h2>
+          <HandDrawnUnderline
+            color={palette.inkAccent}
+            className="relative mt-1 h-[6px] w-40"
+          />
 
-          <p className="mt-2 text-xs leading-relaxed text-plum-700">
-            {pearl.summary}
-          </p>
+          <div
+            className="relative mt-3 border-l-2 border-dashed pl-3"
+            style={{ borderColor: `${palette.inkAccent}75` }}
+          >
+            <p className="text-xs leading-relaxed text-plum-700">
+              {pearl.summary}
+            </p>
+          </div>
 
-          {/* Meta Chips */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-lilac-50 px-2.5 py-0.5 font-mono text-[10px] text-plum-700">
-              <Clock className="h-3 w-3 text-lavender" />
+          {/* Archival Meta Chips */}
+          <div className="relative mt-3.5 flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-md border border-plum/20 bg-paper px-2.5 py-0.5 font-mono text-[10px] text-plum-700">
+              <Clock
+                className="h-3 w-3"
+                style={{ color: palette.inkAccent }}
+              />
               ~{pearl.estimatedDurationMins}m
             </span>
             {hotelDist && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-butter-soft/85 px-2.5 py-0.5 font-mono text-[10px] font-medium text-butter-ink">
+              <span className="inline-flex items-center gap-1 rounded-md border border-butter-ink/30 bg-butter-soft/80 px-2.5 py-0.5 font-mono text-[10px] font-medium text-butter-ink">
                 <BedDouble className="h-3 w-3" />
                 {hotelDist.label}
               </span>
@@ -537,7 +567,7 @@ export function PearlDetailView({
             {pearl.vibeTags.map((tag) => (
               <span
                 key={tag}
-                className="rounded-full border border-lilac-200 bg-white px-2 py-0.5 text-[10px] font-medium text-plum-600"
+                className="rounded-md border border-plum/20 bg-white px-2 py-0.5 text-[10px] font-medium text-plum-600"
               >
                 {tag}
               </span>
@@ -545,16 +575,19 @@ export function PearlDetailView({
           </div>
 
           {/* Verified Links Row */}
-          <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-dashed border-lilac-200 pt-3">
+          <div className="relative mt-3.5 flex flex-wrap items-center gap-2 border-t border-dashed border-plum/20 pt-3">
             <a
               href={mapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1.5 text-[11px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700"
+              className="inline-flex items-center gap-1 rounded-lg border border-plum/30 bg-paper px-3 py-1.5 text-[11px] font-bold text-plum shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.06)] transition hover:border-plum hover:bg-white"
             >
-              <MapPin className="h-3 w-3 text-lavender" />
+              <MapPin
+                className="h-3 w-3"
+                style={{ color: palette.inkAccent }}
+              />
               Google Maps
-              <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+              <ExternalLink className="h-2.5 w-2.5 opacity-60" />
             </a>
 
             {websiteUrl && (
@@ -563,11 +596,14 @@ export function PearlDetailView({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={websiteUrl}
-                className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-3 py-1.5 text-[11px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700"
+                className="inline-flex items-center gap-1 rounded-lg border border-plum/25 bg-white px-3 py-1.5 text-[11px] font-bold text-plum-700 shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.05)] transition hover:border-plum hover:text-plum"
               >
-                <Globe className="h-3 w-3 text-lavender" />
+                <Globe
+                  className="h-3 w-3"
+                  style={{ color: palette.inkAccent }}
+                />
                 Official Website
-                <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                <ExternalLink className="h-2.5 w-2.5 opacity-60" />
               </a>
             )}
 
@@ -577,11 +613,11 @@ export function PearlDetailView({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={showPastedUrl}
-                className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-3 py-1.5 text-[11px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-ink/35 bg-rose-soft/60 px-3 py-1.5 text-[11px] font-bold text-rose-ink transition hover:border-rose-ink hover:bg-rose-soft"
               >
                 <Link2 className="h-3 w-3" />
                 {getSourceLinkLabel(showPastedUrl)}
-                <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+                <ExternalLink className="h-2.5 w-2.5 opacity-60" />
               </a>
             )}
           </div>
@@ -589,15 +625,18 @@ export function PearlDetailView({
       )}
 
       {/* Personal Notes & Field Journal for this Pearl */}
-      <section className="perla-notebook-sheet overflow-hidden rounded-3xl border border-lilac-200/90">
-        <div className="flex items-center justify-between border-b border-dashed border-lilac-200 bg-paper-warm/90 px-4 py-2.5">
+      <section className="overflow-hidden rounded-2xl border-[1.5px] border-plum/60 bg-paper-cream shadow-[3px_3px_0_0_rgba(38,22,62,0.09)]">
+        <div className="flex items-center justify-between border-b border-dashed border-plum/20 bg-paper-warm/90 px-4 py-2.5">
           <div className="flex items-center gap-1.5">
-            <NotebookPen className="h-3.5 w-3.5 text-lavender" />
+            <NotebookPen
+              className="h-3.5 w-3.5"
+              style={{ color: palette.inkAccent }}
+            />
             <h3 className="text-xs font-bold text-plum">My Notes</h3>
           </div>
           <div className="flex items-center gap-1.5">
             {notesSaved ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-matcha-soft px-2 py-0.5 text-[10px] font-semibold text-matcha-ink">
+              <span className="inline-flex items-center gap-1 rounded-md border border-matcha-ink/35 bg-matcha-soft px-2 py-0.5 text-[10px] font-semibold text-matcha-ink">
                 <Check className="h-2.5 w-2.5" />
                 Saved
               </span>
@@ -608,13 +647,13 @@ export function PearlDetailView({
         </div>
 
         {/* Quick Note Prompt Chips */}
-        <div className="flex flex-wrap gap-1.5 border-b border-lilac-100 bg-paper-cream/90 px-3.5 py-2">
+        <div className="flex flex-wrap gap-1.5 border-b border-plum/15 bg-paper-cream px-3.5 py-2">
           {NOTE_PROMPTS.map((item) => (
             <button
               key={item.label}
               type="button"
               onClick={() => handleInsertPrompt(item.snippet)}
-              className="rounded-full border border-lilac-200 bg-white px-3 py-1 text-[11px] font-semibold text-plum-700 transition hover:border-lavender hover:bg-lilac-50 sm:px-2.5 sm:py-0.5 sm:text-[10px]"
+              className="rounded-lg border border-plum/25 bg-paper px-2.5 py-0.5 text-[10px] font-semibold text-plum-700 transition hover:border-plum hover:bg-white hover:text-plum"
             >
               {item.label}
             </button>
@@ -633,10 +672,13 @@ export function PearlDetailView({
       </section>
 
       {/* Tailored Recommendations & Insider Tips for this Pearl */}
-      <section className="rounded-3xl border border-lilac-200 bg-white p-4 shadow-soft-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 shrink-0 text-lavender" />
+      <section className="rounded-2xl border-[1.5px] border-plum/55 bg-paper-cream p-4 shadow-[3px_3px_0_0_rgba(38,22,62,0.08)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-plum/20 pb-2.5">
+          <div className="flex items-center gap-2">
+            <Sparkles
+              className="h-4 w-4 shrink-0"
+              style={{ color: palette.inkAccent }}
+            />
             <div>
               <h3 className="text-xs font-bold text-plum">
                 Recommendations &amp; Insider Tips
@@ -652,30 +694,32 @@ export function PearlDetailView({
             disabled={loadingInsights}
             onClick={() => fetchInsights(true)}
             title="Refresh recommendations"
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1.5 text-[11px] font-semibold text-plum-700 transition hover:border-lavender hover:bg-lilac-100 disabled:opacity-50 sm:px-2.5 sm:py-1 sm:text-[10px]"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-plum/30 bg-paper px-2.5 py-1 text-[10px] font-semibold text-plum-700 transition hover:border-plum hover:bg-white disabled:opacity-50"
           >
             <RefreshCw
-              className={`h-3 w-3 text-lavender ${
-                loadingInsights ? "animate-spin" : ""
-              }`}
+              className={`h-3 w-3 ${loadingInsights ? "animate-spin" : ""}`}
+              style={{ color: palette.inkAccent }}
             />
             Refresh
           </button>
         </div>
 
         {loadingInsights && !pearl.insights ? (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-lilac-200 bg-paper-cream py-6 text-xs text-plum-600">
-            <Loader2 className="h-4 w-4 animate-spin text-lavender" />
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-plum/30 bg-paper py-6 text-xs text-plum-600">
+            <Loader2
+              className="h-4 w-4 animate-spin"
+              style={{ color: palette.inkAccent }}
+            />
             <span>Finding nearby pairings &amp; insider tips…</span>
           </div>
         ) : insightsError && !pearl.insights ? (
-          <div className="rounded-2xl border border-rose-accent/30 bg-rose-soft/50 p-3 text-xs text-rose-ink">
+          <div className="rounded-xl border border-rose-ink/35 bg-rose-soft/60 p-3 text-xs text-rose-ink">
             {insightsError}
           </div>
         ) : pearl.insights ? (
           <div className="space-y-3.5">
-            {/* Best Moment & Insider Tips */}
-            <div className="rounded-2xl border border-dashed border-butter-ink/25 bg-butter-soft/45 p-3.5">
+            {/* Best Moment & Insider Tips — Stacked Memo Slip */}
+            <div className="perla-stacked-note rounded-xl p-3.5">
               <p className="flex items-center gap-1.5 text-[11px] font-bold text-butter-ink">
                 <Lightbulb className="h-3.5 w-3.5 shrink-0" />
                 Best Moment
@@ -685,13 +729,16 @@ export function PearlDetailView({
               </p>
 
               {pearl.insights.insiderTips.length > 0 && (
-                <ul className="mt-2.5 space-y-1.5 border-t border-dashed border-butter-ink/20 pt-2.5">
+                <ul className="mt-2.5 space-y-1.5 border-t border-dashed border-plum/20 pt-2.5">
                   {pearl.insights.insiderTips.map((tip, i) => (
                     <li
                       key={i}
                       className="flex items-start gap-2 text-[11px] leading-relaxed text-plum-700"
                     >
-                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-lavender" />
+                      <span
+                        className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: palette.inkAccent }}
+                      />
                       <span>{tip}</span>
                     </li>
                   ))}
@@ -716,19 +763,19 @@ export function PearlDetailView({
                     return (
                       <div
                         key={rec.id || rec.name}
-                        className="rounded-2xl border border-lilac-200 bg-paper-cream/70 p-3 transition hover:border-lavender/50 hover:bg-white"
+                        className="rounded-xl border-[1.5px] border-plum/30 bg-paper p-3 shadow-[2px_2px_0_0_rgba(38,22,62,0.06)] transition hover:border-plum hover:bg-white"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold ${getCategoryPillStyle(
+                                className={`rounded-md border px-2 py-0.5 text-[9.5px] font-semibold ${getCategoryStampStyle(
                                   rec.category
                                 )}`}
                               >
                                 {rec.category}
                               </span>
-                              <span className="font-mono text-[10px] font-medium text-lavender-700">
+                              <span className="font-mono text-[10px] font-medium text-plum-600">
                                 {rec.distanceNote}
                               </span>
                             </div>
@@ -744,10 +791,10 @@ export function PearlDetailView({
                             type="button"
                             disabled={alreadyAdded}
                             onClick={() => handleAddRecommendation(rec)}
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold transition sm:px-2.5 sm:py-1 sm:text-[10px] ${
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] font-semibold transition ${
                               alreadyAdded
-                                ? "bg-matcha-soft text-matcha-ink"
-                                : "bg-lavender text-white shadow-soft-sm hover:bg-lavender-700"
+                                ? "border-matcha-ink/35 bg-matcha-soft text-matcha-ink"
+                                : "border-plum/80 bg-lavender text-white shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.18)] hover:brightness-105"
                             }`}
                           >
                             {alreadyAdded ? (
@@ -782,9 +829,12 @@ export function PearlDetailView({
 
       {/* Closest Other Saved Pearls in This Trip */}
       {nearbySavedPearls.length > 0 && (
-        <section className="rounded-3xl border border-lilac-200 bg-paper-cream/80 p-4">
-          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-plum">
-            <Compass className="h-3.5 w-3.5 text-lavender" />
+        <section className="rounded-2xl border-[1.5px] border-dashed border-plum/35 bg-paper-cream/90 p-4">
+          <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold text-plum">
+            <Compass
+              className="h-3.5 w-3.5"
+              style={{ color: palette.inkAccent }}
+            />
             Closest Saved Pearls in Your Trip
           </p>
           <div className="space-y-1.5">
@@ -793,7 +843,7 @@ export function PearlDetailView({
                 key={other.id}
                 type="button"
                 onClick={() => onSelectOtherPearl(other)}
-                className="flex w-full items-center justify-between gap-2 rounded-2xl border border-lilac-200 bg-white px-3 py-2.5 text-left transition hover:border-lavender hover:bg-lilac-50"
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-plum/25 bg-paper px-3 py-2 text-left transition hover:border-plum hover:bg-white"
               >
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-plum">
@@ -803,7 +853,7 @@ export function PearlDetailView({
                     {other.neighborhood} · {other.category}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-lilac-100 px-2.5 py-0.5 font-mono text-[10px] font-medium text-plum-700">
+                <span className="shrink-0 rounded-md border border-plum/20 bg-white px-2 py-0.5 font-mono text-[10px] font-medium text-plum-700">
                   {km < 1
                     ? `${Math.max(1, Math.round(km * 13))}m walk`
                     : `${km.toFixed(1)} km`}

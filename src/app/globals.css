@@ -99,6 +99,101 @@
     --perla-logo-c: #8ad9fc;
   }
 
+  [data-perla-theme="butter"] {
+    --perla-accent: 194 134 16;
+    --perla-accent-500: 217 155 28;
+    --perla-accent-700: 154 102 8;
+    --perla-soft: 255 249 224;
+    --perla-soft-50: 254 252 246;
+    --perla-soft-100: 255 245 208;
+    --perla-soft-200: 252 234 168;
+    --perla-soft-300: 245 214 118;
+    --perla-soft-400: 232 188 76;
+    --perla-grad: linear-gradient(135deg, #c28610 0%, #dfa226 55%, #f3c458 100%);
+    --perla-mist: linear-gradient(135deg, #fff3c2 0%, #fff7db 52%, #ffe9dc 100%);
+    --perla-blush: linear-gradient(135deg, #fff2c0 0%, #ffebd6 52%, #f4ecff 100%);
+    --perla-washi: linear-gradient(90deg, rgba(226, 174, 48, 0.4), rgba(255, 240, 175, 0.56), rgba(226, 174, 48, 0.4));
+    --perla-logo-a: #c28610;
+    --perla-logo-b: #e2a72b;
+    --perla-logo-c: #f7cd6a;
+  }
+
+  [data-perla-theme="sage"] {
+    --perla-accent: 47 136 116;
+    --perla-accent-500: 66 158 137;
+    --perla-accent-700: 33 106 90;
+    --perla-soft: 234 248 243;
+    --perla-soft-50: 249 253 251;
+    --perla-soft-100: 222 244 236;
+    --perla-soft-200: 189 232 217;
+    --perla-soft-300: 147 212 191;
+    --perla-soft-400: 102 187 161;
+    --perla-grad: linear-gradient(135deg, #2f8874 0%, #48a791 55%, #7acbb7 100%);
+    --perla-mist: linear-gradient(135deg, #d7f2e8 0%, #e7f8f1 52%, #fff6d9 100%);
+    --perla-blush: linear-gradient(135deg, #daf3ea 0%, #eef7ff 52%, #fff3d6 100%);
+    --perla-washi: linear-gradient(90deg, rgba(72, 167, 145, 0.38), rgba(202, 238, 224, 0.54), rgba(72, 167, 145, 0.38));
+    --perla-logo-a: #2f8874;
+    --perla-logo-b: #4fa994;
+    --perla-logo-c: #84d1be;
+  }
+
+  [data-perla-theme="berry"] {
+    --perla-accent: 155 58 126;
+    --perla-accent-500: 178 78 148;
+    --perla-accent-700: 122 39 98;
+    --perla-soft: 251 239 248;
+    --perla-soft-50: 254 250 252;
+    --perla-soft-100: 247 228 242;
+    --perla-soft-200: 237 201 228;
+    --perla-soft-300: 221 167 208;
+    --perla-soft-400: 199 124 180;
+    --perla-grad: linear-gradient(135deg, #9b3a7e 0%, #ba559c 55%, #dd82be 100%);
+    --perla-mist: linear-gradient(135deg, #f5dcf0 0%, #f0e0ff 52%, #ffe4ec 100%);
+    --perla-blush: linear-gradient(135deg, #f6ddf0 0%, #ffe6e2 52%, #ebe0ff 100%);
+    --perla-washi: linear-gradient(90deg, rgba(178, 78, 148, 0.38), rgba(242, 206, 233, 0.52), rgba(178, 78, 148, 0.38));
+    --perla-logo-a: #9b3a7e;
+    --perla-logo-b: #be5aa0;
+    --perla-logo-c: #e28ec6;
+  }
+
+  [data-perla-theme="terracotta"] {
+    --perla-accent: 196 86 61;
+    --perla-accent-500: 215 108 82;
+    --perla-accent-700: 162 64 43;
+    --perla-soft: 253 241 237;
+    --perla-soft-50: 254 251 249;
+    --perla-soft-100: 250 230 223;
+    --perla-soft-200: 244 205 193;
+    --perla-soft-300: 234 173 155;
+    --perla-soft-400: 221 137 113;
+    --perla-grad: linear-gradient(135deg, #c4563d 0%, #dc7258 55%, #f09b82 100%);
+    --perla-mist: linear-gradient(135deg, #f8dfd6 0%, #ffede2 52%, #fff4d8 100%);
+    --perla-blush: linear-gradient(135deg, #f9e1d8 0%, #fff0dc 52%, #f4e6f8 100%);
+    --perla-washi: linear-gradient(90deg, rgba(215, 108, 82, 0.38), rgba(248, 214, 198, 0.54), rgba(215, 108, 82, 0.38));
+    --perla-logo-a: #c4563d;
+    --perla-logo-b: #de765c;
+    --perla-logo-c: #f2a48c;
+  }
+
+  [data-perla-theme="cobalt"] {
+    --perla-accent: 62 94 204;
+    --perla-accent-500: 84 116 224;
+    --perla-accent-700: 44 72 170;
+    --perla-soft: 238 242 255;
+    --perla-soft-50: 249 250 255;
+    --perla-soft-100: 227 234 255;
+    --perla-soft-200: 199 213 254;
+    --perla-soft-300: 162 184 250;
+    --perla-soft-400: 121 151 242;
+    --perla-grad: linear-gradient(135deg, #3e5ecc 0%, #5b7be4 55%, #89a5f7 100%);
+    --perla-mist: linear-gradient(135deg, #dde6ff 0%, #e7e4ff 52%, #d8f1ff 100%);
+    --perla-blush: linear-gradient(135deg, #dfe7ff 0%, #ece4ff 52%, #ffe3f0 100%);
+    --perla-washi: linear-gradient(90deg, rgba(84, 116, 224, 0.38), rgba(202, 216, 254, 0.54), rgba(84, 116, 224, 0.38));
+    --perla-logo-a: #3e5ecc;
+    --perla-logo-b: #6180e6;
+    --perla-logo-c: #92aef8;
+  }
+
   html,
   body {
     background-color: #fdfbf7;
@@ -436,6 +531,20 @@
   background-size: 100% 40%;
   padding: 0 4px;
   border-radius: 4px 5px 4px 6px;
+}
+
+.perla-highlight-theme {
+  background-image: linear-gradient(
+    120deg,
+    rgb(var(--perla-soft-200) / 0.92) 0%,
+    rgb(var(--perla-soft-300) / 0.65) 100%
+  );
+  background-repeat: no-repeat;
+  background-position: 0 86%;
+  background-size: 100% 42%;
+  padding: 0 4px;
+  border-radius: 4px 6px 3px 5px;
+  animation: perlaHighlightSwipe 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Flat 2D die-cut paper sticker with crisp solid offset shadow & playful wiggle */

@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
+  ArrowUpRight,
   Check,
   Clock,
   Edit3,
@@ -12,19 +12,36 @@ import {
   Loader2,
   MapPin,
   NotebookPen,
+  RefreshCw,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
-import { Pearl, PearlCategory, ProjectBrief } from "@/types/perla";
-import { extractPearlApi } from "@/lib/apiClient";
+import {
+  Pearl,
+  PearlCategory,
+  PROJECT_ACCENTS,
+  ProjectAccent,
+  ProjectBrief,
+} from "@/types/perla";
+import { extractPearlApi, getSpotSuggestionsApi } from "@/lib/apiClient";
 import {
   buildSinglePinGoogleMapsUrl,
   extractFirstUrl,
   getSourceLinkLabel,
 } from "@/lib/exportTrip";
+import {
+  getDynamicSpotSuggestions,
+  SpotSuggestion,
+} from "@/lib/spotSuggestions";
+import {
+  getCategoryStampStyle,
+  getCategorySwatchColor,
+  HandDrawnUnderline,
+} from "./JournalOrnaments";
+import { JournalSelect } from "./JournalSelect";
 import { PearlDetailView } from "./PearlDetailView";
 
 const CATEGORIES: PearlCategory[] = [
@@ -38,61 +55,15 @@ const CATEGORIES: PearlCategory[] = [
   "Shopping & Craft",
 ];
 
-function getQuickSamples(destination: string) {
-  const d = destination.toLowerCase();
-  if (d.includes("seoul")) {
-    return [
-      {
-        label: "Cafe Onion Seongsu",
-        text: "Obsessed with Cafe Onion in Seongsu-dong — concrete bakery roastery with rooftop pandoro tables!",
-      },
-      {
-        label: "Gwangjang Market",
-        text: "Gwangjang Market night stalls in Jongno for sizzling bindaetteok and late-night makgeolli.",
-      },
-    ];
-  }
-  if (d.includes("lisbon")) {
-    return [
-      {
-        label: "Pastéis de Belém",
-        text: "Warm cinnamon pastéis de nata at Pastéis de Belém followed by a walk to the ceramic MAAT riverfront.",
-      },
-      {
-        label: "Comoba Cais",
-        text: "Comoba in Cais do Sodré — sunlit cafe for ceremonial matcha and brunch.",
-      },
-    ];
-  }
-  return [
-    {
-      label: "Fuglen Tokyo",
-      text: "Must visit Fuglen Tokyo in Tomigaya next to Yoyogi Park — Norwegian espresso bar by morning, mid-century cocktail salon at night!",
-    },
-    {
-      label: "Maps link",
-      text: "https://www.google.com/maps/place/Tsukiji+Outer+Market/@35.6654861,139.7706668,17z",
-    },
-    {
-      label: "Shimokita IG",
-      text: "Found the dreamiest indie vinyl & fermentation promenade in Shimokitazawa Bonus Track — low timber shops built over the old rail line.",
-    },
-  ];
-}
-
-function getCategoryPillStyle(category: string): string {
-  const c = category.toLowerCase();
-  if (c.includes("coffee")) return "bg-matcha-soft text-matcha-ink";
-  if (c.includes("dining")) return "bg-peach-soft text-peach-ink";
-  if (c.includes("nightlife")) return "bg-rose-soft text-rose-ink";
-  if (c.includes("architecture")) return "bg-sky-soft text-sky-ink";
-  if (c.includes("culture")) return "bg-lilac-200 text-plum";
-  if (c.includes("nature")) return "bg-matcha-soft text-matcha-ink";
-  return "bg-butter-soft text-butter-ink";
-}
+const CATEGORY_SELECT_OPTIONS = CATEGORIES.map((cat) => ({
+  value: cat,
+  label: cat,
+  swatchColor: getCategorySwatchColor(cat),
+}));
 
 interface PearlsTabProps {
   projectBrief: ProjectBrief;
+  accent?: ProjectAccent;
   pearls: Pearl[];
   selectedPearlId: string | null;
   activePearlId?: string | null;
@@ -126,6 +97,7 @@ function distanceKm(
 
 export function PearlsTab({
   projectBrief,
+  accent = "violet",
   pearls,
   selectedPearlId,
   activePearlId,
@@ -139,6 +111,8 @@ export function PearlsTab({
   onResetSeed,
   onAiModeDetected,
 }: PearlsTabProps) {
+  const palette = PROJECT_ACCENTS[accent] || PROJECT_ACCENTS.violet;
+
   const [internalOpenId, setInternalOpenId] = useState<string | null>(null);
   const currentOpenPearlId =
     activePearlId !== undefined ? activePearlId : internalOpenId;
@@ -153,6 +127,7 @@ export function PearlsTab({
       onSelectPearl(pearl);
     }
   };
+
   const [rawInput, setRawInput] = useState("");
   const [isShucking, setIsShucking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -170,10 +145,95 @@ export function PearlsTab({
     websiteUrl: string;
   } | null>(null);
 
-  const quickSamples = useMemo(
-    () => getQuickSamples(projectBrief.destination),
-    [projectBrief.destination]
+  // Dynamic, realistic Try recommendations state
+  const [liveSuggestions, setLiveSuggestions] = useState<SpotSuggestion[]>([]);
+  const [suggestionOffset, setSuggestionOffset] = useState(0);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const shuckInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const lastFetchedDestRef = useRef<string>("");
+
+  const { suggestions: quickSamples, hasMore, needsLiveDiscovery } = useMemo(
+    () =>
+      getDynamicSpotSuggestions({
+        projectBrief,
+        existingPearls: pearls,
+        livePool: liveSuggestions,
+        offset: suggestionOffset,
+        count: 3,
+      }),
+    [projectBrief, pearls, liveSuggestions, suggestionOffset]
   );
+
+  // Reset shuffle offset and live pool when destination changes
+  useEffect(() => {
+    setSuggestionOffset(0);
+    setLiveSuggestions([]);
+    lastFetchedDestRef.current = "";
+  }, [projectBrief.destination]);
+
+  // Auto-discover real local spots via backend when destination is outside built-in 25+ city catalog
+  useEffect(() => {
+    const dest = projectBrief.destination.trim();
+    if (!dest || !needsLiveDiscovery) return;
+    if (lastFetchedDestRef.current === dest.toLowerCase()) return;
+
+    let cancelled = false;
+    lastFetchedDestRef.current = dest.toLowerCase();
+    setLoadingSuggestions(true);
+
+    getSpotSuggestionsApi({
+      destination: dest,
+      placesToGo: projectBrief.placesToGo,
+      instructions: projectBrief.instructions,
+      existingNames: pearls.map((p) => p.name),
+    })
+      .then((found) => {
+        if (!cancelled && found.length > 0) {
+          setLiveSuggestions(found);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSuggestions(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    needsLiveDiscovery,
+    projectBrief.destination,
+    projectBrief.placesToGo,
+    projectBrief.instructions,
+    pearls,
+  ]);
+
+  const handleShuffleSuggestions = async () => {
+    if (hasMore) {
+      setSuggestionOffset((prev) => prev + 3);
+      return;
+    }
+    if (loadingSuggestions) return;
+    setLoadingSuggestions(true);
+    try {
+      const fresh = await getSpotSuggestionsApi({
+        destination: projectBrief.destination,
+        placesToGo: projectBrief.placesToGo,
+        instructions: projectBrief.instructions,
+        existingNames: [
+          ...pearls.map((p) => p.name),
+          ...quickSamples.map((s) => s.label),
+        ],
+      });
+      if (fresh.length > 0) {
+        setLiveSuggestions((prev) => [...fresh, ...prev]);
+        setSuggestionOffset(0);
+      } else {
+        setSuggestionOffset((prev) => prev + 1);
+      }
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
 
   const handleShuck = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -284,6 +344,7 @@ export function PearlsTab({
         pearlNumber={openPearlIndex + 1}
         allPearls={pearls}
         projectBrief={projectBrief}
+        accent={accent}
         onBack={() => setOpenPearl(null)}
         onShowOnMap={onShowPearlOnMap}
         onSelectOtherPearl={(other) => setOpenPearl(other)}
@@ -296,23 +357,32 @@ export function PearlsTab({
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
-      {/* Shuck a Spot Smart Paste Card — Taped Journal Clipping */}
+    <div className="flex flex-col gap-5 pb-6">
+      {/* Add a Spot — Flat 2D Taped Cotton-Paper Clipping Coherent with Home Page */}
       <form
         onSubmit={handleShuck}
-        className="relative mt-1 rounded-2xl border border-lilac-200 bg-white p-4 pt-5 shadow-soft"
+        className="relative mt-1.5 rounded-2xl border-[1.5px] border-plum/70 bg-paper-cream p-4 pt-5 shadow-[4px_4px_0_0_rgba(38,22,62,0.09)]"
       >
+        <div
+          aria-hidden="true"
+          className="perla-notebook-grain pointer-events-none absolute inset-0 rounded-2xl"
+        />
+        {/* Patterned Flat 2D Masking Tape */}
         <span
           aria-hidden="true"
-          className="perla-washi-lilac pointer-events-none absolute -top-2 left-6 h-4 w-16 -rotate-2"
+          className={`perla-tape-flat ${palette.tapeBg} ${palette.tapePattern} pointer-events-none absolute -top-2.5 left-6 h-4 w-20 -rotate-2`}
         />
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+
+        <div className="relative mb-2 flex flex-wrap items-center justify-between gap-1.5">
           <label
             htmlFor="shuck-input"
             className="flex items-center gap-1.5 text-xs font-semibold text-plum"
           >
-            <Sparkles className="h-3.5 w-3.5 text-lavender" />
-            Add a Spot
+            <Sparkles
+              className="h-3.5 w-3.5 shrink-0"
+              style={{ color: palette.inkAccent }}
+            />
+            <span className="perla-highlight-theme">Add a Spot</span>
           </label>
           <span className="text-[11px] text-plum-400">
             Maps link, caption, or note
@@ -320,40 +390,65 @@ export function PearlsTab({
         </div>
 
         <textarea
+          ref={shuckInputRef}
           id="shuck-input"
           rows={3}
           value={rawInput}
           onChange={(e) => setRawInput(e.target.value)}
-          placeholder={`Paste a Google Maps link, IG/TikTok caption, or quick note for ${projectBrief.destination}…`}
-          className="w-full resize-none rounded-2xl border border-lilac-200 bg-lilac-50/65 px-3.5 py-2.5 text-xs text-plum placeholder:text-plum-400 transition focus:border-lavender focus:bg-white focus:outline-none focus:ring-2 focus:ring-lavender/15"
+          placeholder={`Paste a Google Maps link, IG/TikTok caption, or field note for ${projectBrief.destination}…`}
+          className="relative w-full resize-none rounded-xl border-[1.5px] border-plum/30 bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-plum placeholder:text-plum-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition focus:border-plum focus:bg-white focus:outline-none"
         />
 
-        {/* Quick sample chips */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-plum-400">Try:</span>
+        {/* Dynamic & Realistic Try Recommendations */}
+        <div className="relative mt-2.5 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium text-plum-600">Try:</span>
           {quickSamples.map((sample) => (
             <button
               key={sample.label}
               type="button"
-              onClick={() => setRawInput(sample.text)}
-              className="rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1 text-[11px] font-medium text-plum-700 transition hover:border-lavender hover:bg-lilac-100 hover:text-plum sm:px-2.5 sm:py-0.5"
+              title={`${sample.neighborhood} · ${sample.category}`}
+              onClick={() => {
+                setRawInput(sample.text);
+                shuckInputRef.current?.focus();
+              }}
+              className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-plum/25 bg-paper px-2.5 py-1 text-[11px] font-medium text-plum-800 shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.06)] transition hover:-translate-y-0.5 hover:border-plum hover:bg-white hover:text-plum sm:py-0.5"
             >
-              {sample.label}
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full border border-plum/40"
+                style={{
+                  backgroundColor: getCategorySwatchColor(sample.category),
+                }}
+              />
+              <span className="truncate">{sample.label}</span>
             </button>
           ))}
+          <button
+            type="button"
+            onClick={handleShuffleSuggestions}
+            disabled={loadingSuggestions}
+            title={`Show fresh local recommendations in ${projectBrief.destination}`}
+            aria-label="Shuffle spot suggestions"
+            className="inline-flex items-center gap-1 rounded-lg border border-dashed border-plum/30 bg-transparent px-2 py-1 text-[10.5px] font-medium text-plum-600 transition hover:border-plum hover:bg-paper hover:text-plum disabled:opacity-50 sm:py-0.5"
+          >
+            <RefreshCw
+              className={`h-2.5 w-2.5 ${loadingSuggestions ? "animate-spin" : ""}`}
+            />
+            <span>more</span>
+          </button>
         </div>
 
         {error && (
-          <div className="mt-3 rounded-2xl border border-rose-accent/30 bg-rose-soft/60 px-3 py-2 text-xs text-rose-ink">
+          <div className="relative mt-3 rounded-xl border border-rose-ink/35 bg-rose-soft/70 px-3 py-2 text-xs text-rose-ink">
             {error}
           </div>
         )}
 
-        <div className="mt-3 flex items-center justify-end">
+        <div className="relative mt-3 flex items-center justify-end">
           <button
             type="submit"
             disabled={!rawInput.trim() || isShucking}
-            className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full bg-iris-grad px-4 py-2 text-xs font-semibold text-white shadow-soft-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
+            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-plum/85 bg-lavender px-4 py-2 text-xs font-bold text-white shadow-[2.5px_2.5px_0_0_rgba(38,22,62,0.22)] transition hover:-translate-y-0.5 hover:brightness-105 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0 sm:w-auto"
           >
             {isShucking ? (
               <>
@@ -370,29 +465,35 @@ export function PearlsTab({
         </div>
       </form>
 
-      {/* Collection Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+      {/* Editorial Journal Collection Divider */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
         <div className="flex items-center gap-2">
           <h2 className="font-display text-lg font-medium text-plum">
-            Your Pearls
+            <span className="perla-highlight-butter">Your Pearls</span>
           </h2>
-          <span className="rounded-full border border-lilac-200 bg-white px-2.5 py-0.5 font-mono text-[11px] text-plum-700">
-            {pearls.length}
+          <span className="font-mono text-[11px] text-plum-600/90">
+            {String(pearls.length).padStart(2, "0")}{" "}
+            {pearls.length === 1 ? "spot" : "spots"}
           </span>
         </div>
+
+        <span
+          aria-hidden="true"
+          className="hidden flex-1 border-b border-dotted border-plum/25 sm:block"
+        />
 
         <div className="flex items-center gap-1.5">
           {projectBrief.hotel && (
             <button
               type="button"
               onClick={() => setSortNearestHotel((s) => !s)}
-              className={`rounded-full border px-3 py-1.5 text-[10.5px] font-bold transition sm:px-2.5 sm:py-1 sm:text-[10px] ${
+              className={`rounded-lg border-[1.5px] px-2.5 py-1 text-[10.5px] font-bold transition ${
                 sortNearestHotel
-                  ? "border-lavender bg-butter-soft text-butter-ink"
-                  : "border-lilac-200 bg-white text-plum-600 hover:border-lavender"
+                  ? "border-plum/60 bg-butter-soft text-plum shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.1)]"
+                  : "border-plum/25 bg-paper-cream text-plum-700 hover:border-plum hover:bg-white"
               }`}
             >
-              {sortNearestHotel ? "Sorted: Near Hotel" : "Sort Near Hotel"}
+              {sortNearestHotel ? "Near Hotel ✓" : "Near Hotel"}
             </button>
           )}
           {canResetSeed && (
@@ -400,9 +501,9 @@ export function PearlsTab({
               type="button"
               onClick={onResetSeed}
               title="Restore starter pearls for this trip"
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium text-plum-600 transition hover:bg-lilac-200/60 hover:text-plum sm:py-1"
+              className="inline-flex items-center gap-1 rounded-lg border border-dashed border-plum/30 px-2 py-1 text-[11px] font-medium text-plum-600 transition hover:border-plum hover:bg-paper-cream hover:text-plum"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-2.5 w-2.5" />
               Reset
             </button>
           )}
@@ -411,33 +512,43 @@ export function PearlsTab({
 
       {pearls.length > 3 && (
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-plum-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-plum-600/70" />
           <input
             type="text"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             placeholder="Filter by neighborhood, vibe, or name…"
-            className="w-full rounded-2xl border border-lilac-200 bg-white py-2.5 pl-9 pr-3 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:outline-none focus:ring-2 focus:ring-lavender/15 sm:py-2"
+            className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper-cream py-2 pl-9 pr-8 text-xs text-plum placeholder:text-plum-400 shadow-[2px_2px_0_0_rgba(38,22,62,0.06)] transition focus:border-plum focus:bg-white focus:outline-none"
           />
+          {filterQuery && (
+            <button
+              type="button"
+              onClick={() => setFilterQuery("")}
+              aria-label="Clear filter"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-plum-400 hover:bg-lilac-100 hover:text-plum"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       )}
 
-      {/* Pearl Cards */}
+      {/* Pearl Cards — Flat 2D Cotton-Paper Index Sheets */}
       {filteredPearls.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-lilac-300 bg-white/75 p-6 text-center">
+        <div className="perla-folder-page rounded-2xl border-[1.5px] border-dashed border-plum/40 px-6 py-7 text-center">
           <p className="font-display text-lg font-normal text-plum">
             {pearls.length === 0
               ? "Ready for your first spot"
               : "No matching pearls found."}
           </p>
-          <p className="mt-1 text-xs text-plum-600">
+          <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
             {pearls.length === 0
-              ? `Paste a Google Maps link, IG/TikTok caption, or quick note above to start mapping ${projectBrief.destination}.`
+              ? `Paste a Google Maps link, IG/TikTok caption, or tap a Try suggestion above to start mapping ${projectBrief.destination}.`
               : "Try clearing your search filter."}
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3.5">
           {filteredPearls.map((pearl, pearlIdx) => {
             const isSelected = selectedPearlId === pearl.id;
             const isEditing = editingId === pearl.id && editDraft !== null;
@@ -447,9 +558,9 @@ export function PearlsTab({
                 <form
                   key={pearl.id}
                   onSubmit={(e) => saveEdit(pearl.id, e)}
-                  className="rounded-2xl border-2 border-lavender bg-white p-4 shadow-soft-glow"
+                  className="relative rounded-2xl border-[1.5px] border-plum bg-paper-cream p-4 shadow-[4px_4px_0_0_rgba(38,22,62,0.14)]"
                 >
-                  <div className="mb-3 flex items-center justify-between">
+                  <div className="mb-3 flex items-center justify-between border-b border-dashed border-plum/20 pb-2">
                     <span className="font-display text-lg font-normal text-plum">
                       Edit Pearl
                     </span>
@@ -460,9 +571,9 @@ export function PearlsTab({
                         setEditDraft(null);
                       }}
                       aria-label="Cancel edit"
-                      className="rounded-full p-1.5 text-plum-600 hover:bg-lilac-100"
+                      className="rounded-lg border border-plum/25 bg-white p-1 text-plum-600 hover:border-plum hover:text-plum"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
@@ -478,7 +589,7 @@ export function PearlsTab({
                           setEditDraft({ ...editDraft, name: e.target.value })
                         }
                         placeholder="Place name"
-                        className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-sm font-medium text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-sm font-medium text-plum focus:border-plum focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -496,29 +607,21 @@ export function PearlsTab({
                             })
                           }
                           placeholder="Neighborhood"
-                          className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                          className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                         />
                       </div>
                       <div>
                         <label className="mb-1 block text-[11px] font-semibold text-plum-700">
                           Category
                         </label>
-                        <select
+                        <JournalSelect
+                          ariaLabel="Category"
                           value={editDraft.category}
-                          onChange={(e) =>
-                            setEditDraft({
-                              ...editDraft,
-                              category: e.target.value,
-                            })
+                          onChange={(nextCat) =>
+                            setEditDraft({ ...editDraft, category: nextCat })
                           }
-                          className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum focus:border-lavender focus:outline-none"
-                        >
-                          {CATEGORIES.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
+                          options={CATEGORY_SELECT_OPTIONS}
+                        />
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -539,7 +642,7 @@ export function PearlsTab({
                             })
                           }
                           placeholder="Minutes"
-                          className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 font-mono text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                          className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 font-mono text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                         />
                       </div>
                       <div>
@@ -556,7 +659,7 @@ export function PearlsTab({
                             })
                           }
                           placeholder="Tags (comma-separated)"
-                          className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                          className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                         />
                       </div>
                     </div>
@@ -574,7 +677,7 @@ export function PearlsTab({
                           })
                         }
                         placeholder="Summary"
-                        className="w-full resize-none rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum focus:border-lavender focus:bg-white focus:outline-none"
+                        className="w-full resize-none rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum focus:border-plum focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -591,7 +694,7 @@ export function PearlsTab({
                           })
                         }
                         placeholder="https://… (optional)"
-                        className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-plum focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -608,25 +711,25 @@ export function PearlsTab({
                           })
                         }
                         placeholder="Maps, IG, TikTok, or blog URL"
-                        className="w-full rounded-xl border border-lilac-200 bg-lilac-50/40 px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-lavender focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper px-3 py-2 text-xs text-plum placeholder:text-plum-400 focus:border-plum focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="mt-4 flex flex-col-reverse gap-2 border-t border-lilac-100 pt-3 sm:flex-row sm:justify-end">
+                  <div className="mt-4 flex flex-col-reverse gap-2 border-t border-dashed border-plum/20 pt-3 sm:flex-row sm:justify-end">
                     <button
                       type="button"
                       onClick={() => {
                         setEditingId(null);
                         setEditDraft(null);
                       }}
-                      className="min-h-[40px] rounded-full border border-lilac-200 px-4 py-2 text-xs font-semibold text-plum-600 hover:bg-lilac-100 sm:min-h-0 sm:border-0"
+                      className="min-h-[38px] rounded-xl border border-plum/30 bg-white px-4 py-1.5 text-xs font-semibold text-plum-700 hover:border-plum hover:text-plum sm:min-h-0"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-lavender px-4 py-2 text-xs font-semibold text-white hover:bg-lavender-700 sm:min-h-0"
+                      className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-plum/85 bg-lavender px-4 py-1.5 text-xs font-bold text-white shadow-[2px_2px_0_0_rgba(38,22,62,0.2)] transition hover:brightness-105 sm:min-h-0"
                     >
                       <Check className="h-3.5 w-3.5" />
                       Save Changes
@@ -635,6 +738,18 @@ export function PearlsTab({
                 </form>
               );
             }
+
+            const mapsUrl = buildSinglePinGoogleMapsUrl(
+              pearl.name,
+              pearl.lat,
+              pearl.lng,
+              pearl.neighborhood || projectBrief.destination
+            );
+            const websiteUrl = pearl.websiteUrl?.trim() || undefined;
+            const pastedUrl =
+              pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
+            const showPastedUrl =
+              pastedUrl && pastedUrl !== websiteUrl ? pastedUrl : undefined;
 
             return (
               <div
@@ -648,53 +763,78 @@ export function PearlsTab({
                     setOpenPearl(pearl);
                   }
                 }}
-                className={`group relative cursor-pointer rounded-2xl border p-4 text-left transition-all ${
+                className={`perla-folder-page group relative cursor-pointer overflow-hidden rounded-2xl border-[1.5px] py-3.5 pl-8 pr-4 text-left transition-all duration-150 ${
                   isSelected
-                    ? "border-lavender bg-white shadow-soft-glow"
-                    : "border-lilac-200 bg-white/95 shadow-soft-sm hover:border-lilac-300 hover:shadow-soft"
+                    ? "border-plum shadow-[4px_4px_0_0_rgba(38,22,62,0.16)]"
+                    : "border-plum/45 shadow-[3px_3px_0_0_rgba(38,22,62,0.08)] hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-plum hover:shadow-[4px_4px_0_0_rgba(38,22,62,0.14)]"
                 }`}
               >
-                {/* Tiny notched ribbon tab when selected */}
+                {/* Cotton paper grain */}
+                <div
+                  aria-hidden="true"
+                  className="perla-notebook-grain pointer-events-none absolute inset-0"
+                />
+
+                {/* Notched bookmark ribbon when active on map */}
                 {isSelected && (
                   <span
                     aria-hidden="true"
-                    className="perla-bookmark-ribbon pointer-events-none absolute -top-[1px] right-4 h-5 w-2.5 bg-lavender shadow-sm"
+                    className="perla-bookmark-ribbon pointer-events-none absolute -top-[1px] right-4 h-5 w-3"
+                    style={{ backgroundColor: palette.inkAccent }}
                   />
                 )}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+
+                <div className="relative flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    {/* Archival Index Meta Row */}
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10px] font-medium text-plum-400">
+                      <span className="font-mono text-[10px] font-medium text-plum-600/75">
                         #{String(pearlIdx + 1).padStart(2, "0")}
                       </span>
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${getCategoryPillStyle(
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${getCategoryStampStyle(
                           pearl.category
                         )}`}
                       >
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 rounded-full border border-plum/40"
+                          style={{
+                            backgroundColor: getCategorySwatchColor(
+                              pearl.category
+                            ),
+                          }}
+                        />
                         {pearl.category}
                       </span>
                       <span className="text-[11px] font-medium text-plum-600">
-                        {pearl.neighborhood}
+                        · {pearl.neighborhood}
                       </span>
                       {pearl.personalNotes?.trim() && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-butter-soft px-2 py-0.5 text-[9.5px] font-semibold text-butter-ink">
-                          <NotebookPen className="h-2.5 w-2.5" />
+                        <span className="perla-ink-stamp border-butter-ink/45 bg-butter-soft/80 text-butter-ink">
+                          <NotebookPen className="mr-0.5 h-2.5 w-2.5" />
                           Notes
                         </span>
                       )}
                     </div>
+
+                    {/* Spot Name + Subtle Ink Underline */}
                     <h3 className="break-words font-pearl text-[21px] font-normal italic leading-tight text-plum transition-colors group-hover:text-lavender-700 sm:text-[24px]">
                       {pearl.name}
                     </h3>
+                    <HandDrawnUnderline
+                      color={palette.inkAccent}
+                      delayMs={pearlIdx * 45}
+                      className="mt-0.5 h-[5px] w-28 opacity-75 transition-opacity group-hover:opacity-100"
+                    />
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-65 sm:group-hover:opacity-100">
+                  <div className="flex shrink-0 items-center gap-1 opacity-100 transition-opacity sm:opacity-70 sm:group-hover:opacity-100">
                     <button
                       type="button"
                       onClick={(e) => startEditing(pearl, e)}
                       aria-label={`Edit ${pearl.name}`}
-                      className="rounded-lg p-2 text-plum-600 transition hover:bg-lilac-100 hover:text-plum sm:p-1.5"
+                      className="rounded-lg border border-plum/25 bg-paper-cream p-1.5 text-plum-700 shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.06)] transition hover:border-plum hover:bg-white hover:text-plum"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                     </button>
@@ -705,104 +845,105 @@ export function PearlsTab({
                         onDeletePearl(pearl.id);
                       }}
                       aria-label={`Delete ${pearl.name}`}
-                      className="rounded-lg p-2 text-plum-600 transition hover:bg-rose-soft hover:text-rose-ink sm:p-1.5"
+                      className="rounded-lg border border-plum/25 bg-paper-cream p-1.5 text-plum-700 shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.06)] transition hover:border-rose-ink/60 hover:bg-rose-soft hover:text-rose-ink"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-plum-700/90">
-                  {pearl.summary}
-                </p>
+                {/* Summary Block */}
+                <div
+                  className="relative mt-2.5 border-l-2 border-dashed pl-3"
+                  style={{ borderColor: `${palette.inkAccent}75` }}
+                >
+                  <p className="line-clamp-2 text-xs leading-relaxed text-plum-700/90">
+                    {pearl.summary}
+                  </p>
+                </div>
 
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-lilac-50 px-2.5 py-0.5 font-mono text-[10px] text-plum-700">
-                    <Clock className="h-3 w-3 text-lavender" />
+                {/* Duration, Hotel Distance & Vibe Tags */}
+                <div className="relative mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-plum/20 bg-paper px-2 py-0.5 font-mono text-[10px] text-plum-700">
+                    <Clock
+                      className="h-2.5 w-2.5"
+                      style={{ color: palette.inkAccent }}
+                    />
                     {pearl.estimatedDurationMins}m
                   </span>
                   {projectBrief.hotel && (
-                    <span className="rounded-full bg-butter-soft/80 px-2 py-0.5 font-mono text-[10px] font-medium text-butter-ink">
-                      {distanceKm(projectBrief.hotel, pearl).toFixed(1)} km from hotel
+                    <span className="rounded-md border border-butter-ink/30 bg-butter-soft/75 px-2 py-0.5 font-mono text-[10px] font-medium text-butter-ink">
+                      {distanceKm(projectBrief.hotel, pearl).toFixed(1)} km from
+                      stay
                     </span>
                   )}
                   {pearl.vibeTags.slice(0, 3).map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-full border border-lilac-200 bg-white px-2 py-0.5 text-[10px] font-medium text-plum-600"
+                      className="rounded-md border border-plum/18 bg-white/85 px-2 py-0.5 text-[10px] font-medium text-plum-700"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
 
-                {/* Action Row: Google Maps + Official Website (when available) + Pasted Source Link + Open Card */}
-                {(() => {
-                  const mapsUrl = buildSinglePinGoogleMapsUrl(
-                    pearl.name,
-                    pearl.lat,
-                    pearl.lng,
-                    pearl.neighborhood || projectBrief.destination
-                  );
-                  const websiteUrl = pearl.websiteUrl?.trim() || undefined;
-                  const pastedUrl =
-                    pearl.sourceUrl || extractFirstUrl(pearl.sourceNote);
-                  const showPastedUrl =
-                    pastedUrl && pastedUrl !== websiteUrl ? pastedUrl : undefined;
+                {/* Stitched Journal Ledger Footer */}
+                <div className="relative mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-plum/20 pt-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-plum/25 bg-paper px-2.5 py-1 text-[10px] font-bold text-plum transition hover:border-plum hover:bg-white"
+                    >
+                      <MapPin
+                        className="h-2.5 w-2.5"
+                        style={{ color: palette.inkAccent }}
+                      />
+                      Maps
+                      <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                    </a>
 
-                  return (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-lilac-100 pt-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <a
-                          href={mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-lilac-50 px-3 py-1.5 text-[10.5px] font-bold text-plum transition hover:border-lavender hover:bg-lilac-100 hover:text-lavender-700 sm:px-2.5 sm:py-1 sm:text-[10px]"
-                        >
-                          <MapPin className="h-3 w-3 text-lavender" />
-                          Google Maps
-                          <ExternalLink className="h-2.5 w-2.5 opacity-70" />
-                        </a>
+                    {websiteUrl && (
+                      <a
+                        href={websiteUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title={websiteUrl}
+                        className="inline-flex items-center gap-1 rounded-lg border border-plum/25 bg-white px-2.5 py-1 text-[10px] font-bold text-plum-700 transition hover:border-plum hover:text-plum"
+                      >
+                        <Globe
+                          className="h-2.5 w-2.5"
+                          style={{ color: palette.inkAccent }}
+                        />
+                        Site
+                        <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                      </a>
+                    )}
 
-                        {websiteUrl && (
-                          <a
-                            href={websiteUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            title={websiteUrl}
-                            className="inline-flex items-center gap-1 rounded-full border border-lilac-200 bg-white px-3 py-1.5 text-[10.5px] font-bold text-plum-700 transition hover:border-lavender hover:bg-lilac-50 hover:text-lavender-700 sm:px-2.5 sm:py-1 sm:text-[10px]"
-                          >
-                            <Globe className="h-3 w-3 text-lavender" />
-                            Official Website
-                            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
-                          </a>
-                        )}
+                    {showPastedUrl && (
+                      <a
+                        href={showPastedUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        title={showPastedUrl}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-ink/30 bg-rose-soft/60 px-2.5 py-1 text-[10px] font-bold text-rose-ink transition hover:border-rose-ink"
+                      >
+                        <Link2 className="h-2.5 w-2.5" />
+                        {getSourceLinkLabel(showPastedUrl)}
+                        <ExternalLink className="h-2.5 w-2.5 opacity-60" />
+                      </a>
+                    )}
+                  </div>
 
-                        {showPastedUrl && (
-                          <a
-                            href={showPastedUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            title={showPastedUrl}
-                            className="inline-flex items-center gap-1 rounded-full border border-rose-accent/30 bg-rose-soft/55 px-3 py-1.5 text-[10.5px] font-bold text-rose-ink transition hover:border-rose-accent hover:bg-rose-soft sm:px-2.5 sm:py-1 sm:text-[10px]"
-                          >
-                            <Link2 className="h-3 w-3" />
-                            {getSourceLinkLabel(showPastedUrl)}
-                            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
-                          </a>
-                        )}
-                      </div>
-
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-lavender-700 opacity-90 transition group-hover:translate-x-0.5 group-hover:opacity-100 sm:text-[10px]">
-                        Details &amp; notes
-                        <ArrowRight className="h-3 w-3" />
-                      </span>
-                    </div>
-                  );
-                })()}
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 text-[10.5px] font-semibold text-lavender-700 transition-colors group-hover:bg-[#FFF09E]/80 group-hover:text-plum">
+                    Details &amp; notes
+                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </span>
+                </div>
               </div>
             );
           })}

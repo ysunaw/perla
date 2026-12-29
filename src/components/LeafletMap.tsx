@@ -41,6 +41,7 @@ import {
   TravelMode,
 } from "@/types/perla";
 import { formatStopHighlight } from "@/lib/itineraryEditor";
+import { JournalSelect } from "./JournalSelect";
 import {
   buildSinglePinGoogleMapsUrl,
   extractFirstUrl,
@@ -1393,30 +1394,30 @@ export default function LeafletMap({
 
               <div className="flex items-center gap-1.5">
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <select
-                    aria-label="Route origin"
+                  <JournalSelect
+                    ariaLabel="Route origin"
+                    variant="compact"
+                    prefixLabel="From"
                     value={originId}
-                    onChange={(e) => setOriginId(e.target.value)}
-                    className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
-                  >
-                    {navPoints.map((pt) => (
-                      <option key={pt.id} value={pt.id}>
-                        From: {pt.label}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Route destination"
+                    onChange={setOriginId}
+                    options={navPoints.map((pt) => ({
+                      value: pt.id,
+                      label: pt.label,
+                      swatchColor: pt.id === "hotel" ? "#D99B1C" : "#7251FF",
+                    }))}
+                  />
+                  <JournalSelect
+                    ariaLabel="Route destination"
+                    variant="compact"
+                    prefixLabel="To"
                     value={destId}
-                    onChange={(e) => setDestId(e.target.value)}
-                    className="perla-compact-control w-full rounded-xl border border-lilac-200 bg-white px-2.5 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
-                  >
-                    {navPoints.map((pt) => (
-                      <option key={pt.id} value={pt.id}>
-                        To: {pt.label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setDestId}
+                    options={navPoints.map((pt) => ({
+                      value: pt.id,
+                      label: pt.label,
+                      swatchColor: pt.id === "hotel" ? "#D99B1C" : "#E24E8F",
+                    }))}
+                  />
                 </div>
 
                 <button

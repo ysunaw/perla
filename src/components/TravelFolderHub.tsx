@@ -39,65 +39,9 @@ import {
 import {
   computeTripDays,
   formatDateRange,
-  ProjectAccent,
+  PROJECT_ACCENTS,
   TravelProject,
 } from "@/types/perla";
-
-/**
- * Flat 2D matte cardstock colorways + subtle Japanese stationery cover patterns & patterned washi tapes.
- */
-const FLAT_FOLDER_PALETTE: Record<
-  ProjectAccent,
-  {
-    coverBg: string;
-    patternClass: string;
-    tapeBg: string;
-    tapePattern: string;
-    inkAccent: string;
-    doodleFill: string;
-  }
-> = {
-  violet: {
-    coverBg: "bg-[#EAE2FF]",
-    patternClass: "perla-pattern-polka",
-    tapeBg: "bg-[#F5E9B8]/90",
-    tapePattern: "perla-tape-stripes",
-    inkAccent: "#7251FF",
-    doodleFill: "#FFF1B8",
-  },
-  magenta: {
-    coverBg: "bg-[#FFE1EE]",
-    patternClass: "perla-pattern-grid",
-    tapeBg: "bg-[#E2D8FF]/90",
-    tapePattern: "perla-tape-dots",
-    inkAccent: "#D94688",
-    doodleFill: "#FFD1E6",
-  },
-  lime: {
-    coverBg: "bg-[#E3F5C8]",
-    patternClass: "perla-pattern-diag",
-    tapeBg: "bg-[#FFE2CC]/90",
-    tapePattern: "perla-tape-gingham",
-    inkAccent: "#4E8E35",
-    doodleFill: "#FFF1B8",
-  },
-  tangerine: {
-    coverBg: "bg-[#FFE5D3]",
-    patternClass: "perla-pattern-cross",
-    tapeBg: "bg-[#D5ECFF]/90",
-    tapePattern: "perla-tape-stripes",
-    inkAccent: "#D96032",
-    doodleFill: "#FFD79E",
-  },
-  cyan: {
-    coverBg: "bg-[#DBF0FF]",
-    patternClass: "perla-pattern-waves",
-    tapeBg: "bg-[#FFE0EE]/90",
-    tapePattern: "perla-tape-dots",
-    inkAccent: "#2784BA",
-    doodleFill: "#FFF1B8",
-  },
-};
 
 function HandDrawnUnderline({
   color,
@@ -957,7 +901,7 @@ export function TravelFolderHub() {
         <div className="grid grid-cols-1 gap-x-6 gap-y-7 sm:gap-x-7 sm:gap-y-8 md:grid-cols-2 xl:grid-cols-3">
           {filteredProjects.map((project, idx) => {
             const palette =
-              FLAT_FOLDER_PALETTE[project.accent] || FLAT_FOLDER_PALETTE.violet;
+              PROJECT_ACCENTS[project.accent] || PROJECT_ACCENTS.violet;
             const daysCount = computeTripDays(
               project.startDate,
               project.endDate,

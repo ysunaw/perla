@@ -243,6 +243,11 @@ export const ProjectAccentSchema = z.enum([
   "lime",
   "tangerine",
   "cyan",
+  "butter",
+  "sage",
+  "berry",
+  "terracotta",
+  "cobalt",
 ]);
 
 export const CreateProjectRequestSchema = z.object({

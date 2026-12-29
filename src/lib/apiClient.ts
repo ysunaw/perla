@@ -466,5 +466,31 @@ export function generateCityStampApi(params: {
   });
 }
 
+export async function getSpotSuggestionsApi(params: {
+  destination: string;
+  placesToGo?: string;
+  instructions?: string;
+  existingNames?: string[];
+}): Promise<import("@/lib/spotSuggestions").SpotSuggestion[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/spot-suggestions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    const ct = res.headers.get("content-type") || "";
+    if (res.ok && ct.includes("application/json")) {
+      const data = (await res.json()) as {
+        suggestions?: import("@/lib/spotSuggestions").SpotSuggestion[];
+      };
+      if (Array.isArray(data.suggestions)) {
+        return data.suggestions;
+      }
+    }
+  } catch {
+    // Gracefully fall back to client-side curated engine
+  }
+  return [];
+}
 
 

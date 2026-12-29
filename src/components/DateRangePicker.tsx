@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DateMode } from "@/types/perla";
+import { JournalSelect } from "./JournalSelect";
 
 export interface DateRangeValue {
   dateMode: DateMode;
@@ -12,13 +13,14 @@ export interface DateRangeValue {
   flexibleWindow: string;
 }
 
-const FLEXIBLE_WINDOWS = [
-  "Anytime",
-  "Spring 2026",
-  "Summer 2026",
-  "Autumn 2026",
-  "Winter 2026",
-  "Spring 2027",
+const FLEXIBLE_WINDOW_OPTIONS = [
+  { value: "Anytime", label: "Anytime", subtitle: "Open schedule", swatchColor: "#7251FF" },
+  { value: "Spring 2026", label: "Spring 2026", subtitle: "Mar – May", swatchColor: "#EE66A2" },
+  { value: "Summer 2026", label: "Summer 2026", subtitle: "Jun – Aug", swatchColor: "#FB8458" },
+  { value: "Autumn 2026", label: "Autumn 2026", subtitle: "Sep – Nov", swatchColor: "#D99B1C" },
+  { value: "Winter 2026", label: "Winter 2026", subtitle: "Dec – Feb", swatchColor: "#47B2EA" },
+  { value: "Spring 2027", label: "Spring 2027", subtitle: "Mar – May", swatchColor: "#589E3E" },
+  { value: "Summer 2027", label: "Summer 2027", subtitle: "Jun – Aug", swatchColor: "#37917D" },
 ];
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -150,15 +152,15 @@ export function DateRangePicker({
   };
 
   return (
-    <div className="rounded-2xl border border-lilac-200 bg-paper-cream p-3.5 shadow-soft">
+    <div className="rounded-2xl border-[1.5px] border-plum/65 bg-paper-cream p-3.5 shadow-[4px_4px_0_0_rgba(38,22,62,0.12)]">
       {/* Mode Toggle */}
-      <div className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-lilac-200 bg-white p-1">
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl border-[1.5px] border-plum/25 bg-paper p-1">
         <button
           type="button"
           onClick={() => onChange({ ...value, dateMode: "exact" })}
-          className={`rounded-full py-1.5 text-xs font-semibold transition ${
+          className={`rounded-lg py-1.5 text-xs font-semibold transition ${
             value.dateMode === "exact"
-              ? "bg-lavender text-white shadow-soft-sm"
+              ? "border border-plum/70 bg-lavender text-white shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.18)]"
               : "text-plum-600 hover:text-plum"
           }`}
         >
@@ -167,9 +169,9 @@ export function DateRangePicker({
         <button
           type="button"
           onClick={() => onChange({ ...value, dateMode: "flexible" })}
-          className={`rounded-full py-1.5 text-xs font-semibold transition ${
+          className={`rounded-lg py-1.5 text-xs font-semibold transition ${
             value.dateMode === "flexible"
-              ? "bg-lavender text-white shadow-soft-sm"
+              ? "border border-plum/70 bg-lavender text-white shadow-[1.5px_1.5px_0_0_rgba(38,22,62,0.18)]"
               : "text-plum-600 hover:text-plum"
           }`}
         >
@@ -410,26 +412,21 @@ export function DateRangePicker({
           </div>
 
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-plum-600">
+            <label className="mb-1 block font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-plum-600">
               Approximate season or window (optional)
             </label>
-            <select
+            <JournalSelect
+              ariaLabel="Approximate season or window"
               value={value.flexibleWindow}
-              onChange={(e) =>
+              onChange={(nextWin) =>
                 onChange({
                   ...value,
                   dateMode: "flexible",
-                  flexibleWindow: e.target.value,
+                  flexibleWindow: nextWin,
                 })
               }
-              className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
-            >
-              {FLEXIBLE_WINDOWS.map((win) => (
-                <option key={win} value={win}>
-                  {win}
-                </option>
-              ))}
-            </select>
+              options={FLEXIBLE_WINDOW_OPTIONS}
+            />
           </div>
         </div>
       )}
@@ -444,7 +441,7 @@ export function DateRangePicker({
               }
               onDone();
             }}
-            className="rounded-full bg-plum px-4 py-1.5 text-[11px] font-semibold text-white transition hover:bg-lavender"
+            className="rounded-xl border-[1.5px] border-plum/85 bg-plum px-4 py-1.5 text-[11px] font-bold text-white shadow-[2px_2px_0_0_rgba(38,22,62,0.18)] transition hover:bg-lavender"
           >
             Apply Dates
           </button>

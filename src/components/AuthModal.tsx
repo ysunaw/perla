@@ -20,6 +20,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { CustomPlace, DatabaseBackendKind } from "@/types/perla";
 import { searchPlacesApi } from "@/lib/apiClient";
+import { JournalSelect } from "./JournalSelect";
+import { getCategorySwatchColor } from "./JournalOrnaments";
 
 interface AuthModalProps {
   open: boolean;
@@ -518,17 +520,16 @@ export function AuthModal({
                       />
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <select
+                      <JournalSelect
+                        ariaLabel="Place category"
                         value={placeCategory}
-                        onChange={(e) => setPlaceCategory(e.target.value)}
-                        className="rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs text-plum focus:border-lavender focus:outline-none"
-                      >
-                        {PLACE_CATEGORIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setPlaceCategory}
+                        options={PLACE_CATEGORIES.map((c) => ({
+                          value: c,
+                          label: c,
+                          swatchColor: getCategorySwatchColor(c),
+                        }))}
+                      />
                       <input
                         type="url"
                         value={placeUrl}

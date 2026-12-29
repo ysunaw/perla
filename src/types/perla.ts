@@ -140,7 +140,17 @@ export interface RecommendationBundle {
   aiMode: "gemini" | "demo";
 }
 
-export type ProjectAccent = "violet" | "magenta" | "lime" | "tangerine" | "cyan";
+export type ProjectAccent =
+  | "violet"
+  | "magenta"
+  | "lime"
+  | "tangerine"
+  | "cyan"
+  | "butter"
+  | "sage"
+  | "berry"
+  | "terracotta"
+  | "cobalt";
 export type DateMode = "exact" | "flexible";
 
 export interface HotelStay {
@@ -272,65 +282,211 @@ export function getDayColor(dayNumber: number): string {
   return DAY_COLORS[(Math.max(1, dayNumber) - 1) % DAY_COLORS.length];
 }
 
-// Grape Soda & Stationery Journal folder colorways
+// Curated Stationery Journal & Mildliner folder colorways (10 themes)
 export const PROJECT_ACCENTS: Record<
   ProjectAccent,
   {
     label: string;
+    shortLabel: string;
     bg: string;
     tabBg: string;
     softBg: string;
     text: string;
     border: string;
     hex: string;
+    coverBg: string;
+    coverHex: string;
+    patternClass: string;
+    tapeBg: string;
+    tapePattern: string;
+    inkAccent: string;
+    doodleFill: string;
   }
 > = {
   violet: {
     label: "Grape Soda",
+    shortLabel: "Grape",
     bg: "bg-gradient-to-br from-[#815EFF] to-[#A67BFF]",
     tabBg: "bg-[#815EFF]",
     softBg: "bg-[#F2ECFF]",
     text: "text-white",
     border: "border-[#7251FF]",
     hex: "#815EFF",
+    coverBg: "bg-[#EAE2FF]",
+    coverHex: "#EAE2FF",
+    patternClass: "perla-pattern-polka",
+    tapeBg: "bg-[#F5E9B8]/90",
+    tapePattern: "perla-tape-stripes",
+    inkAccent: "#7251FF",
+    doodleFill: "#FFF1B8",
   },
   magenta: {
     label: "Strawberry Milk",
+    shortLabel: "Strawberry",
     bg: "bg-gradient-to-br from-[#EE66A2] to-[#F787BA]",
     tabBg: "bg-[#EE66A2]",
     softBg: "bg-[#FFF0F7]",
     text: "text-white",
     border: "border-[#E35694]",
     hex: "#EE66A2",
+    coverBg: "bg-[#FFE1EE]",
+    coverHex: "#FFE1EE",
+    patternClass: "perla-pattern-grid",
+    tapeBg: "bg-[#E2D8FF]/90",
+    tapePattern: "perla-tape-dots",
+    inkAccent: "#D94688",
+    doodleFill: "#FFD1E6",
   },
   lime: {
     label: "Matcha Gel-Pen",
+    shortLabel: "Matcha",
     bg: "bg-gradient-to-br from-[#8FD464] to-[#B2E482]",
     tabBg: "bg-[#8FD464]",
     softBg: "bg-[#F1FAE6]",
     text: "text-[#1E3B16]",
     border: "border-[#7CC252]",
     hex: "#8FD464",
+    coverBg: "bg-[#E3F5C8]",
+    coverHex: "#E3F5C8",
+    patternClass: "perla-pattern-diag",
+    tapeBg: "bg-[#FFE2CC]/90",
+    tapePattern: "perla-tape-gingham",
+    inkAccent: "#4E8E35",
+    doodleFill: "#FFF1B8",
   },
   tangerine: {
     label: "Clementine",
+    shortLabel: "Clementine",
     bg: "bg-gradient-to-br from-[#FB8458] to-[#FFA474]",
     tabBg: "bg-[#FB8458]",
     softBg: "bg-[#FFF2EA]",
     text: "text-white",
     border: "border-[#F07548]",
     hex: "#FB8458",
+    coverBg: "bg-[#FFE5D3]",
+    coverHex: "#FFE5D3",
+    patternClass: "perla-pattern-cross",
+    tapeBg: "bg-[#D5ECFF]/90",
+    tapePattern: "perla-tape-stripes",
+    inkAccent: "#D96032",
+    doodleFill: "#FFD79E",
   },
   cyan: {
     label: "Cerulean Sticker",
+    shortLabel: "Cerulean",
     bg: "bg-gradient-to-br from-[#47B2EA] to-[#74CCF8]",
     tabBg: "bg-[#47B2EA]",
     softBg: "bg-[#EBF7FE]",
     text: "text-white",
     border: "border-[#36A2DC]",
     hex: "#47B2EA",
+    coverBg: "bg-[#DBF0FF]",
+    coverHex: "#DBF0FF",
+    patternClass: "perla-pattern-waves",
+    tapeBg: "bg-[#FFE0EE]/90",
+    tapePattern: "perla-tape-dots",
+    inkAccent: "#2784BA",
+    doodleFill: "#FFF1B8",
+  },
+  butter: {
+    label: "Honey Butter",
+    shortLabel: "Honey",
+    bg: "bg-gradient-to-br from-[#D99B1C] to-[#F2BC46]",
+    tabBg: "bg-[#E4A829]",
+    softBg: "bg-[#FFF8DD]",
+    text: "text-[#3D2905]",
+    border: "border-[#CC8F16]",
+    hex: "#D99B1C",
+    coverBg: "bg-[#FFF2C2]",
+    coverHex: "#FFF2C2",
+    patternClass: "perla-pattern-polka",
+    tapeBg: "bg-[#E3D7FF]/90",
+    tapePattern: "perla-tape-gingham",
+    inkAccent: "#B37A0E",
+    doodleFill: "#FFD79E",
+  },
+  sage: {
+    label: "Eucalyptus Tea",
+    shortLabel: "Eucalyptus",
+    bg: "bg-gradient-to-br from-[#37917D] to-[#63B8A4]",
+    tabBg: "bg-[#37917D]",
+    softBg: "bg-[#EBF8F4]",
+    text: "text-white",
+    border: "border-[#2D7A69]",
+    hex: "#37917D",
+    coverBg: "bg-[#D9F2E9]",
+    coverHex: "#D9F2E9",
+    patternClass: "perla-pattern-waves",
+    tapeBg: "bg-[#FFF0B8]/90",
+    tapePattern: "perla-tape-stripes",
+    inkAccent: "#2B7A68",
+    doodleFill: "#FFF1B8",
+  },
+  berry: {
+    label: "Plum Fig",
+    shortLabel: "Plum Fig",
+    bg: "bg-gradient-to-br from-[#A14084] to-[#C665A9]",
+    tabBg: "bg-[#A14084]",
+    softBg: "bg-[#FBEFF8]",
+    text: "text-white",
+    border: "border-[#8B3270]",
+    hex: "#A14084",
+    coverBg: "bg-[#F5DCEF]",
+    coverHex: "#F5DCEF",
+    patternClass: "perla-pattern-diag",
+    tapeBg: "bg-[#F5E9B8]/90",
+    tapePattern: "perla-tape-dots",
+    inkAccent: "#8F3273",
+    doodleFill: "#FFD1E6",
+  },
+  terracotta: {
+    label: "Clay Postcard",
+    shortLabel: "Clay",
+    bg: "bg-gradient-to-br from-[#C85A40] to-[#E37E63]",
+    tabBg: "bg-[#C85A40]",
+    softBg: "bg-[#FDF0EC]",
+    text: "text-white",
+    border: "border-[#B24A32]",
+    hex: "#C85A40",
+    coverBg: "bg-[#F8DFD6]",
+    coverHex: "#F8DFD6",
+    patternClass: "perla-pattern-grid",
+    tapeBg: "bg-[#D9F2E9]/90",
+    tapePattern: "perla-tape-stripes",
+    inkAccent: "#B34931",
+    doodleFill: "#FFF1B8",
+  },
+  cobalt: {
+    label: "Indigo Denim",
+    shortLabel: "Indigo",
+    bg: "bg-gradient-to-br from-[#4364D1] to-[#6B8AE8]",
+    tabBg: "bg-[#4364D1]",
+    softBg: "bg-[#EEF2FF]",
+    text: "text-white",
+    border: "border-[#3453BA]",
+    hex: "#4364D1",
+    coverBg: "bg-[#DFE7FF]",
+    coverHex: "#DFE7FF",
+    patternClass: "perla-pattern-cross",
+    tapeBg: "bg-[#FFE0EE]/90",
+    tapePattern: "perla-tape-gingham",
+    inkAccent: "#3654BD",
+    doodleFill: "#D6EEFF",
   },
 };
+
+export const PROJECT_ACCENT_LIST: ProjectAccent[] = [
+  "violet",
+  "magenta",
+  "lime",
+  "tangerine",
+  "cyan",
+  "butter",
+  "sage",
+  "berry",
+  "terracotta",
+  "cobalt",
+];
 
 export function computeTripDays(
   startDate: string,

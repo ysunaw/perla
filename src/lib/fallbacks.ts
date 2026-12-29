@@ -14,6 +14,7 @@ import {
   findNearestStation,
   getDestinationTransitProfile,
 } from "@/lib/transitGuide";
+import { findCuratedSpotMatch } from "@/lib/spotSuggestions";
 
 export interface FallbackBrief {
   name?: string;
@@ -251,6 +252,27 @@ export function fallbackExtractPearl(
 
   // Only match curated seed shortcuts when there's no fresher verified enrichment with explicit coordinates
   if (!enriched?.lat) {
+    const curatedMatch = findCuratedSpotMatch(text, contextCity);
+    if (
+      curatedMatch &&
+      curatedMatch.lat !== undefined &&
+      curatedMatch.lng !== undefined
+    ) {
+      return {
+        name: curatedMatch.label,
+        lat: curatedMatch.lat,
+        lng: curatedMatch.lng,
+        category: curatedMatch.category,
+        neighborhood: curatedMatch.neighborhood,
+        estimatedDurationMins: curatedMatch.estimatedDurationMins || 60,
+        vibeTags: curatedMatch.vibeTags || ["Curated"],
+        summary: curatedMatch.summary || curatedMatch.text,
+        ...(curatedMatch.websiteUrl
+          ? { websiteUrl: curatedMatch.websiteUrl }
+          : {}),
+      };
+    }
+
     for (const spot of KNOWN_SPOTS) {
       if (spot.keywords.some((kw) => lower.includes(kw))) {
         return {

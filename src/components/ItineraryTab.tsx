@@ -51,6 +51,7 @@ import {
   extractFirstUrl,
   getSourceLinkLabel,
 } from "@/lib/exportTrip";
+import { JournalSelect } from "./JournalSelect";
 
 const PACES: { value: TripPace; desc: string }[] = [
   { value: "Relaxed", desc: "3–4 unhurried stops" },
@@ -667,18 +668,21 @@ export function ItineraryTab({
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {itinerary && itinerary.days.length > 0 && (
-                <select
-                  aria-label="Target day for quick add"
-                  value={quickAddDay}
-                  onChange={(e) => setQuickAddDay(Number(e.target.value))}
-                  className="perla-compact-control rounded-full border border-lilac-200 bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-plum focus:border-lavender focus:outline-none sm:text-[10px]"
-                >
-                  {itinerary.days.map((d) => (
-                    <option key={d.dayNumber} value={d.dayNumber}>
-                      → Day {d.dayNumber}
-                    </option>
-                  ))}
-                </select>
+                <JournalSelect
+                  ariaLabel="Target day for quick add"
+                  variant="pill"
+                  align="right"
+                  menuMinWidthClass="w-[210px]"
+                  className="w-[106px]"
+                  value={String(quickAddDay)}
+                  onChange={(v) => setQuickAddDay(Number(v))}
+                  options={itinerary.days.map((d) => ({
+                    value: String(d.dayNumber),
+                    label: `Day ${d.dayNumber}`,
+                    subtitle: d.title,
+                    swatchColor: getDayColor(d.dayNumber),
+                  }))}
+                />
               )}
               <button
                 type="button"
@@ -1114,25 +1118,25 @@ export function ItineraryTab({
 
                             {itinerary.days.length > 1 && (
                               <div>
-                                <label className="mb-1 block text-[11px] font-semibold text-plum-700">
+                                <label className="mb-1 block font-mono text-[10px] uppercase tracking-[0.1em] text-plum-600">
                                   Scheduled Day
                                 </label>
-                                <select
-                                  value={editingStop.targetDayNumber}
-                                  onChange={(e) =>
+                                <JournalSelect
+                                  ariaLabel="Scheduled Day"
+                                  value={String(editingStop.targetDayNumber)}
+                                  onChange={(v) =>
                                     setEditingStop({
                                       ...editingStop,
-                                      targetDayNumber: Number(e.target.value),
+                                      targetDayNumber: Number(v),
                                     })
                                   }
-                                  className="w-full rounded-xl border border-lilac-200 bg-white px-3 py-2 text-xs font-medium text-plum focus:border-lavender focus:outline-none"
-                                >
-                                  {itinerary.days.map((d) => (
-                                    <option key={d.dayNumber} value={d.dayNumber}>
-                                      Day {d.dayNumber} — {d.title}
-                                    </option>
-                                  ))}
-                                </select>
+                                  options={itinerary.days.map((d) => ({
+                                    value: String(d.dayNumber),
+                                    label: `Day ${d.dayNumber}`,
+                                    subtitle: d.title,
+                                    swatchColor: getDayColor(d.dayNumber),
+                                  }))}
+                                />
                               </div>
                             )}
 
