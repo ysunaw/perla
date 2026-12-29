@@ -64,6 +64,8 @@ const config: Config = {
         serif: ["'Instrument Serif'", "Georgia", "serif"],
         sans: ["'Plus Jakarta Sans'", "system-ui", "sans-serif"],
         mono: ["'DM Mono'", "ui-monospace", "monospace"],
+        typewriter: ["'Courier Prime'", "'DM Mono'", "ui-monospace", "monospace"],
+        handwritten: ["'Caveat'", "cursive"],
       },
       backgroundImage: {
         "pearl-mist": "var(--perla-mist)",

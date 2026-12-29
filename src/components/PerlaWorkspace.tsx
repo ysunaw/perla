@@ -873,9 +873,9 @@ export function PerlaWorkspace({
                 aria-hidden="true"
                 className="perla-washi-lilac pointer-events-none absolute -top-2 left-1/2 h-3.5 w-16 -translate-x-1/2 -rotate-1"
               />
-              <p className="font-pearl text-[18px] italic leading-snug text-plum-800">
+              <p className="font-typewriter text-[12.5px] leading-[1.65] tracking-[-0.01em] text-plum-900/90">
                 {activeProject.instructions ||
-                  "No high-level notes yet — tap edit to add your trip brief~"}
+                  "No high-level notes yet — tap edit to add your trip brief."}
               </p>
               {activeProject.placesToGo && (
                 <p className="mt-2 flex items-start gap-1.5 border-t border-dashed border-lilac-200 pt-2 text-[11px] font-semibold text-lavender-700">

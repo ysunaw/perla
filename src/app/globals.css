@@ -268,6 +268,300 @@
   );
 }
 
+/* Tactile flat 2D open-notebook hero spread with stacked page edges & double margin rule */
+.perla-hero-spread {
+  position: relative;
+  background-color: #fffdf9;
+  box-shadow:
+    4px 4px 0 0 #f4ecff,
+    4px 4px 0 1.5px rgba(38, 22, 62, 0.28),
+    8px 8px 0 0 rgba(38, 22, 62, 0.08);
+}
+
+@media (min-width: 640px) {
+  .perla-hero-spread {
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent 34px,
+        rgba(240, 110, 166, 0.24) 34px,
+        rgba(240, 110, 166, 0.24) 35px,
+        transparent 35px,
+        transparent 38px,
+        rgba(240, 110, 166, 0.14) 38px,
+        rgba(240, 110, 166, 0.14) 39px,
+        transparent 39px
+      ),
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 27px,
+        rgb(var(--perla-accent) / 0.06) 27px,
+        rgb(var(--perla-accent) / 0.06) 28px
+      );
+    background-position: 0 0, 0 14px;
+  }
+}
+
+/* Tactile cotton-paper sheet inside each personal project folder (flat 2D — no 3D inset shadow) */
+.perla-folder-page {
+  background-color: #fffdf9;
+  background-image: linear-gradient(
+    90deg,
+    transparent 20px,
+    rgba(240, 110, 166, 0.22) 20px,
+    rgba(240, 110, 166, 0.22) 21px,
+    transparent 21px
+  );
+}
+
+/* Flat 2D hand-torn masking tape strip (matte, no gradient or 3D shadow) */
+.perla-tape-flat {
+  clip-path: polygon(
+    3% 0%,
+    97% 0%,
+    100% 22%,
+    97.5% 50%,
+    100% 78%,
+    97% 100%,
+    3% 100%,
+    0% 74%,
+    2.5% 48%,
+    0% 20%
+  );
+}
+
+/* Patterned flat 2D Japanese washi tape overlays */
+.perla-tape-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0px,
+    transparent 4px,
+    rgba(38, 22, 62, 0.09) 4px,
+    rgba(38, 22, 62, 0.09) 6px
+  );
+}
+
+.perla-tape-dots {
+  background-image: radial-gradient(
+    rgba(38, 22, 62, 0.16) 1px,
+    transparent 1px
+  );
+  background-size: 6px 6px;
+}
+
+.perla-tape-gingham {
+  background-image:
+    linear-gradient(90deg, rgba(38, 22, 62, 0.08) 50%, transparent 50%),
+    linear-gradient(rgba(38, 22, 62, 0.08) 50%, transparent 50%);
+  background-size: 8px 8px;
+}
+
+/* Subtle flat 2D stationery cover patterns for project folders */
+.perla-pattern-polka {
+  background-image: radial-gradient(
+    rgba(38, 22, 62, 0.085) 1.1px,
+    transparent 1.1px
+  );
+  background-size: 12px 12px;
+}
+
+.perla-pattern-grid {
+  background-image:
+    linear-gradient(to right, rgba(38, 22, 62, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(38, 22, 62, 0.055) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.perla-pattern-diag {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0px,
+    transparent 8px,
+    rgba(38, 22, 62, 0.055) 8px,
+    rgba(38, 22, 62, 0.055) 9px
+  );
+}
+
+.perla-pattern-cross {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Cpath d='M9 6.5v5M6.5 9h5' stroke='%2326163E' stroke-opacity='0.11' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 18px 18px;
+}
+
+.perla-pattern-waves {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14' viewBox='0 0 24 14'%3E%3Cpath d='M0 7c4-4 8-4 12 0s8 4 12 0' fill='none' stroke='%2326163E' stroke-opacity='0.095' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-size: 24px 14px;
+}
+
+/* Flat 2D postage stamp frame with crisp dashed ink border and zero drop shadow */
+.perla-stamp-2d {
+  background-color: #fffdf9;
+  border: 1.5px dashed rgba(38, 22, 62, 0.45);
+}
+
+/* Mildliner marker highlighter swipe (flat 2D organic brush stroke with draw-in animation) */
+@keyframes perlaHighlightSwipe {
+  0% {
+    background-size: 0% 42%;
+  }
+  100% {
+    background-size: 100% 42%;
+  }
+}
+
+.perla-highlight-butter {
+  background-image: linear-gradient(120deg, #fff09e 0%, #ffe88a 100%);
+  background-repeat: no-repeat;
+  background-position: 0 86%;
+  background-size: 100% 42%;
+  padding: 0 4px;
+  border-radius: 4px 6px 3px 5px;
+  animation: perlaHighlightSwipe 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.perla-highlight-rose {
+  background-image: linear-gradient(120deg, #ffd4e8 0%, #ffc7e1 100%);
+  background-repeat: no-repeat;
+  background-position: 0 84%;
+  background-size: 100% 42%;
+  padding: 0 4px;
+  border-radius: 5px 3px 6px 4px;
+  animation: perlaHighlightSwipe 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.perla-highlight-lilac {
+  background-image: linear-gradient(120deg, #e5d8ff 0%, #dcd0ff 100%);
+  background-repeat: no-repeat;
+  background-position: 0 86%;
+  background-size: 100% 40%;
+  padding: 0 4px;
+  border-radius: 4px 5px 4px 6px;
+}
+
+/* Flat 2D die-cut paper sticker with crisp solid offset shadow & playful wiggle */
+@keyframes perlaStickerWiggle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    transform: rotate(-7deg) scale(1.06);
+  }
+  60% {
+    transform: rotate(5deg) scale(1.04);
+  }
+  80% {
+    transform: rotate(-2deg) scale(1.02);
+  }
+}
+
+.perla-cutout-sticker {
+  filter: drop-shadow(2px 2px 0 rgba(38, 22, 62, 0.15));
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
+}
+
+.perla-cutout-sticker:hover,
+.group:hover .perla-sticker-on-hover {
+  animation: perlaStickerWiggle 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(3px 3px 0 rgba(38, 22, 62, 0.22));
+}
+
+/* Hand-drawn SVG ink underline sketch-in animation */
+@keyframes perlaInkDraw {
+  from {
+    stroke-dashoffset: 210;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.perla-ink-draw {
+  stroke-dasharray: 210;
+  stroke-dashoffset: 0;
+  animation: perlaInkDraw 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Stacked handwritten memo slip resting over the notebook page */
+.perla-stacked-note {
+  background-color: #fff9d6;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 21px,
+    rgba(38, 22, 62, 0.08) 21px,
+    rgba(38, 22, 62, 0.08) 22px
+  );
+  background-position: 0 8px;
+  border: 1.5px solid rgba(38, 22, 62, 0.72);
+  box-shadow: 4px 4px 0 0 rgba(38, 22, 62, 0.14);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+}
+
+.perla-stacked-note:hover,
+.perla-stacked-note:focus-within {
+  box-shadow: 6px 6px 0 0 rgba(38, 22, 62, 0.19);
+}
+
+/* Subtle paper-plane glide animation on blank folder hover */
+@keyframes perlaPaperGlide {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate(3px, -3px) rotate(-2deg);
+  }
+}
+
+.group:hover .perla-glide-on-hover {
+  animation: perlaPaperGlide 900ms ease-in-out infinite;
+}
+
+/* Tilted stationery ink rubber-stamp badge */
+@keyframes perlaStampPress {
+  0% {
+    transform: rotate(-2.5deg) scale(1);
+  }
+  45% {
+    transform: rotate(-4deg) scale(0.93);
+  }
+  100% {
+    transform: rotate(-2.5deg) scale(1);
+  }
+}
+
+.perla-ink-stamp {
+  display: inline-flex;
+  align-items: center;
+  border-width: 1.25px;
+  border-style: dashed;
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-2.5deg);
+}
+
+.group:hover .perla-ink-stamp {
+  animation: perlaStampPress 320ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perla-highlight-butter,
+  .perla-highlight-rose,
+  .perla-ink-draw,
+  .perla-cutout-sticker:hover,
+  .group:hover .perla-sticker-on-hover,
+  .group:hover .perla-glide-on-hover,
+  .group:hover .perla-ink-stamp {
+    animation: none !important;
+  }
+}
+
 /* Custom soft scrollbars */
 .perla-scroll::-webkit-scrollbar {
   width: 6px;
