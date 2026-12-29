@@ -461,33 +461,15 @@ export function ProjectFormModal({
               : item
           )
         );
-      } catch {
-        // Fallback minimal pearl if extraction fails
-        const fallbackPearl: Omit<Pearl, "id" | "createdAt"> = {
-          name: quickName,
-          lat: 35.6762,
-          lng: 139.6503,
-          category: "Hidden Gem",
-          neighborhood: destination.split(",")[0] || "Saved Spot",
-          estimatedDurationMins: 60,
-          vibeTags: ["Saved Link"],
-          summary: `Pinned from pasted link (${url}).`,
-          sourceNote: "Pasted on Start a New Trip",
-          sourceUrl: url,
-        };
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Couldn't read the place details from that link. Try pasting the place name with the link.";
         setStagedPearls((prev) =>
-          prev.map((item) =>
-            item.tempId === tempId
-              ? {
-                  ...item,
-                  status: "ready",
-                  label: fallbackPearl.name,
-                  neighborhood: fallbackPearl.neighborhood,
-                  pearl: fallbackPearl,
-                }
-              : item
-          )
+          prev.filter((item) => item.tempId !== tempId)
         );
+        setPasteNotice(msg);
       }
     },
     [areaTags, destination, endDate, instructions, name, startDate]

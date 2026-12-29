@@ -11,8 +11,8 @@ import {
 import { fallbackExtractPearl } from "@/lib/fallbacks";
 import {
   extractUrlFromText,
-  geocodePlaceName,
-  resolvePastedUrl,
+  isGenericPlaceName,
+  resolveAndEnrichPlace,
 } from "@/lib/urlResolver";
 import { checkRateLimit, getClientIdentifier } from "@/lib/rateLimit";
 
@@ -21,7 +21,7 @@ export const maxDuration = 60;
 const extractResponseSchema: JsonSchemaObject = {
   type: "object",
   properties: {
-    name: { type: "string", description: "Canonical place name" },
+    name: { type: "string", description: "Exact canonical real-world place name (never a generic placeholder)" },
     lat: { type: "number", description: "Latitude in decimal degrees" },
     lng: { type: "number", description: "Longitude in decimal degrees" },
     category: {
@@ -31,7 +31,7 @@ const extractResponseSchema: JsonSchemaObject = {
     },
     neighborhood: {
       type: "string",
-      description: "Neighborhood or district name",
+      description: "Actual verified neighborhood or district name",
     },
     estimatedDurationMins: {
       type: "integer",
@@ -40,16 +40,17 @@ const extractResponseSchema: JsonSchemaObject = {
     vibeTags: {
       type: "array",
       items: { type: "string" },
-      description: "2 to 4 concise, evocative vibe tags",
+      description: "2 to 4 concise, factual tags describing the place",
     },
     summary: {
       type: "string",
-      description: "1-2 editorial sentences describing why the place is special",
+      description:
+        "1-2 strictly truthful, factual sentences describing what this real place is known for (no fabricated details or generic filler)",
     },
     websiteUrl: {
       type: "string",
       description:
-        "Official website URL of this venue if verified via Google Search (omit or empty string if none exists)",
+        "Official website URL of this venue if verified via Google Search or link metadata (omit or empty string if none exists)",
     },
   },
   required: [
@@ -98,37 +99,44 @@ export async function POST(request: Request) {
     const { text, contextCity, projectBrief } = parsedReq.data;
     const cityHint = projectBrief?.destination || contextCity;
 
-    // Resolve shortened Maps/social links and geocode real coordinates server-side
+    // Resolve pasted URLs (including shortened Google Maps links), forward/reverse geocode,
+    // and gather factual metadata (JSON-LD, OpenGraph, OSM extratags, Wikipedia summary).
     const pastedUrl = extractUrlFromText(text);
-    const urlHint = pastedUrl ? await resolvePastedUrl(pastedUrl) : null;
+    const enriched = await resolveAndEnrichPlace({
+      text,
+      cityContext: cityHint,
+      isServer: true,
+    });
+
+    const buildVerifiedDemoPearl = () => {
+      const demoPearl = fallbackExtractPearl(text, cityHint, {
+        name: enriched.name,
+        lat: enriched.lat,
+        lng: enriched.lng,
+        category: enriched.category,
+        neighborhood: enriched.neighborhood,
+        summary: enriched.summary,
+        vibeTags: enriched.vibeTags,
+        estimatedDurationMins: enriched.estimatedDurationMins,
+        websiteUrl: enriched.websiteUrl,
+      });
+
+      return ExtractedPearlSchema.parse(demoPearl);
+    };
 
     if (!isGeminiConfigured()) {
-      const demoPearl = fallbackExtractPearl(
-        urlHint?.name ? `${urlHint.name} ${text}` : text,
-        cityHint
-      );
-
-      let lat = urlHint?.lat ?? demoPearl.lat;
-      let lng = urlHint?.lng ?? demoPearl.lng;
-      let name = urlHint?.name || demoPearl.name;
-      let neighborhood = urlHint?.neighborhood || demoPearl.neighborhood;
-
-      if (urlHint?.lat === undefined) {
-        const geo = await geocodePlaceName(name, cityHint);
-        if (geo?.lat !== undefined && geo?.lng !== undefined) {
-          lat = geo.lat;
-          lng = geo.lng;
-          if (geo.neighborhood) neighborhood = geo.neighborhood;
-        }
+      if (!enriched.resolved) {
+        return NextResponse.json(
+          {
+            error:
+              enriched.unresolvedReason ||
+              "Couldn't identify this place from the link alone. Please include the place name alongside the link.",
+          },
+          { status: 422 }
+        );
       }
 
-      const validated = ExtractedPearlSchema.parse({
-        ...demoPearl,
-        name,
-        lat,
-        lng,
-        neighborhood,
-      });
+      const validated = buildVerifiedDemoPearl();
       return NextResponse.json({
         pearl: validated,
         aiMode: "demo",
@@ -139,23 +147,61 @@ export async function POST(request: Request) {
       ? `\nTrip Context: "${projectBrief.name || ""}" in ${projectBrief.destination || cityHint || "unknown"}${projectBrief.placesToGo ? ` (areas: ${projectBrief.placesToGo})` : ""}${projectBrief.instructions ? `\nTraveler Notes: ${projectBrief.instructions}` : ""}`
       : "";
 
-    const resolvedContext = urlHint
-      ? `\nResolved Link Metadata: ${JSON.stringify(urlHint)}`
+    const hasResolvedMetadata =
+      enriched.resolved ||
+      Boolean(
+        enriched.hint.finalUrl ||
+          enriched.hint.name ||
+          enriched.hint.lat !== undefined ||
+          enriched.hint.description ||
+          enriched.hint.address
+      );
+
+    const resolvedContext = hasResolvedMetadata
+      ? `\nVerified Link & Place Metadata: ${JSON.stringify({
+          ...enriched.hint,
+          ...(enriched.resolved
+            ? {
+                verifiedCategory: enriched.category,
+                verifiedNeighborhood: enriched.neighborhood,
+                factualSummary: enriched.summary,
+              }
+            : {}),
+        })}`
       : "";
 
-    const raw = await generateStructuredJson<unknown>({
-      systemInstruction:
-        "You are perla, a sharp cultural travel curator who transforms Google Maps URLs, Instagram/TikTok captions, blog snippets, or raw notes into a single structured travel place ('Pearl'). Always return accurate real-world WGS84 coordinates (lat, lng) — prefer Resolved Link Metadata coordinates when provided, or use Google Search / URL Context to verify the real location.",
-      prompt: `Extract a structured Pearl from this traveler input${cityHint ? ` (destination context: ${cityHint})` : ""}:${briefContext}${resolvedContext}\n\n"""\n${text}\n"""`,
-      responseSchema: extractResponseSchema,
-      tools: pastedUrl
-        ? [{ type: "google_search" }, { type: "url_context" }]
-        : [{ type: "google_search" }],
-      temperature: 0.25,
-    });
+    let raw: unknown;
+    try {
+      raw = await generateStructuredJson<unknown>({
+        systemInstruction:
+          "You are perla, a factual travel curator who transforms Google Maps URLs, Instagram/TikTok captions, blog snippets, or raw notes into a single structured real-world travel place ('Pearl'). Rules: (1) Always return the real canonical place name — NEVER invent generic names like 'Curated Discovery' or 'Saved Spot'. (2) Every claim in summary, neighborhood, and category MUST be strictly truthful and grounded in Verified Link & Place Metadata, Google Search, or URL Context — never fabricate details or use boilerplate filler. (3) Always return accurate WGS84 coordinates (lat, lng), preferring Verified Link & Place Metadata exactPinCoords when provided.",
+        prompt: `Extract a verified structured Pearl from this traveler input${cityHint ? ` (destination context: ${cityHint})` : ""}:${briefContext}${resolvedContext}\n\n"""\n${text}\n"""`,
+        responseSchema: extractResponseSchema,
+        tools: pastedUrl
+          ? [{ type: "google_search" }, { type: "url_context" }]
+          : [{ type: "google_search" }],
+        temperature: 0.2,
+      });
+    } catch (geminiErr) {
+      // If Gemini is temporarily throttled/errored but we already verified the real place
+      // from URL metadata + OSM/Wikipedia, return that verified result instead of failing.
+      if (enriched.resolved && enriched.lat !== undefined && enriched.lng !== undefined) {
+        return NextResponse.json({
+          pearl: buildVerifiedDemoPearl(),
+          aiMode: "demo",
+        });
+      }
+      throw geminiErr;
+    }
 
     const validated = ExtractedPearlSchema.safeParse(raw);
     if (!validated.success) {
+      if (enriched.resolved) {
+        return NextResponse.json({
+          pearl: buildVerifiedDemoPearl(),
+          aiMode: "demo",
+        });
+      }
       return NextResponse.json(
         {
           error:
@@ -165,8 +211,39 @@ export async function POST(request: Request) {
       );
     }
 
+    const finalPearl = { ...validated.data };
+
+    // Guard against Gemini returning a generic placeholder name
+    if (isGenericPlaceName(finalPearl.name)) {
+      if (enriched.resolved && !isGenericPlaceName(enriched.name)) {
+        finalPearl.name = enriched.name;
+      } else {
+        return NextResponse.json(
+          {
+            error:
+              enriched.unresolvedReason ||
+              "Couldn't verify the real place name from this link. Please paste the place name alongside the link.",
+          },
+          { status: 422 }
+        );
+      }
+    }
+
+    // Prefer exact verified pin coordinates from Google Maps !3d!4d or JSON-LD
+    if (
+      enriched.hint.exactPinCoords &&
+      enriched.lat !== undefined &&
+      enriched.lng !== undefined
+    ) {
+      finalPearl.lat = enriched.lat;
+      finalPearl.lng = enriched.lng;
+    }
+    if (!finalPearl.websiteUrl && enriched.websiteUrl) {
+      finalPearl.websiteUrl = enriched.websiteUrl;
+    }
+
     return NextResponse.json({
-      pearl: validated.data,
+      pearl: finalPearl,
       aiMode: "gemini",
     });
   } catch (err) {

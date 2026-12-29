@@ -11,6 +11,8 @@ import { formatDateRange } from "@/types/perla";
 import {
   extractUrlFromText,
   geocodePlaceName,
+  isGenericPlaceName,
+  resolveAndEnrichPlace,
   resolvePastedUrl,
 } from "@/lib/urlResolver";
 import { checkRateLimit, getClientIdentifier } from "@/lib/rateLimit";
@@ -116,7 +118,17 @@ export async function POST(request: Request) {
 
     // Resolve any pasted URL (including shortened maps.app.goo.gl links)
     const pastedUrl = extractUrlFromText(message);
-    const urlHint = pastedUrl ? await resolvePastedUrl(pastedUrl) : null;
+    const wantsAddSpot =
+      Boolean(pastedUrl) || /^(add|save|pin|shuck)\b/i.test(message.trim());
+    const enrichedSpot = wantsAddSpot
+      ? await resolveAndEnrichPlace({
+          text: message.replace(/^(add|save|pin|shuck)\s+/i, ""),
+          cityContext: cityHint,
+          isServer: true,
+        })
+      : null;
+    const urlHint =
+      enrichedSpot?.hint || (pastedUrl ? await resolvePastedUrl(pastedUrl) : null);
 
     if (!isGeminiConfigured()) {
       const demo = fallbackTravelAgent(
@@ -138,6 +150,7 @@ export async function POST(request: Request) {
             lat: urlHint.lat,
             lng: urlHint.lng,
             neighborhood: urlHint.neighborhood || demo.detectedHotel.neighborhood,
+            address: urlHint.address || demo.detectedHotel.address,
           };
         } else {
           const geo = await geocodePlaceName(
@@ -168,8 +181,40 @@ export async function POST(request: Request) {
       }
 
       if (demo.intent === "add_spots" && demo.suggestedPearls.length > 0) {
+        if (enrichedSpot && !enrichedSpot.resolved) {
+          return NextResponse.json({
+            reply:
+              enrichedSpot.unresolvedReason ||
+              "I couldn't read the place name from that shortened or login-walled link automatically. Try sending the place name alongside the link (e.g. `Joe's Pizza https://...`) or paste the full Google Maps URL.",
+            intent: "answer" as const,
+            suggestedPearls: [],
+            detectedHotel: null,
+            aiMode: "demo" as const,
+          });
+        }
+
         const first = demo.suggestedPearls[0];
-        if (urlHint?.lat !== undefined && urlHint?.lng !== undefined) {
+        if (enrichedSpot?.resolved) {
+          const updated = {
+            ...first,
+            name: enrichedSpot.name,
+            lat: enrichedSpot.lat ?? first.lat,
+            lng: enrichedSpot.lng ?? first.lng,
+            category: enrichedSpot.category,
+            neighborhood: enrichedSpot.neighborhood || first.neighborhood,
+            summary: enrichedSpot.summary,
+            vibeTags:
+              enrichedSpot.vibeTags.length > 0
+                ? enrichedSpot.vibeTags
+                : first.vibeTags,
+            estimatedDurationMins: enrichedSpot.estimatedDurationMins,
+            ...(enrichedSpot.websiteUrl
+              ? { websiteUrl: enrichedSpot.websiteUrl }
+              : {}),
+          };
+          demo.suggestedPearls[0] = updated;
+          demo.reply = `Saved **${updated.name}** in ${updated.neighborhood} (${updated.category}) and pinned it onto your map!`;
+        } else if (urlHint?.lat !== undefined && urlHint?.lng !== undefined) {
           demo.suggestedPearls[0] = {
             ...first,
             name: urlHint.name || first.name,
@@ -214,7 +259,16 @@ export async function POST(request: Request) {
       .join("\n");
 
     const resolvedContext = urlHint
-      ? `\nResolved Link Metadata: ${JSON.stringify(urlHint)}`
+      ? `\nVerified Link & Place Metadata: ${JSON.stringify({
+          ...urlHint,
+          ...(enrichedSpot?.resolved
+            ? {
+                verifiedCategory: enrichedSpot.category,
+                verifiedNeighborhood: enrichedSpot.neighborhood,
+                factualSummary: enrichedSpot.summary,
+              }
+            : {}),
+        })}`
       : "";
 
     const tools: GeminiToolConfig[] = pastedUrl
@@ -223,7 +277,7 @@ export async function POST(request: Request) {
 
     const raw = await generateStructuredJson<unknown>({
       systemInstruction:
-        "You are Perla Assistant, a calm, sharp, classic travel concierge beside the traveler's interactive map. Use Google Search and URL Context to verify real places, coordinates, hotels, and transit info. You can: (1) smart-parse pasted Google Maps URLs, IG/TikTok captions, or spot notes into structured Pearls (set intent='add_spots' and populate suggestedPearls with accurate WGS84 coordinates — prefer Resolved Link Metadata coordinates when provided); (2) detect when the user shares their hotel/accommodation (set intent='set_hotel' and populate detectedHotel with real coordinates); (3) recommend convenient spots near their hotel or along their saved neighborhoods (set intent='recommend' and populate suggestedPearls); or (4) answer trip, transit, food, or rainy-day questions concisely (intent='answer'). Always prioritize convenience to their hotel when a hotel is set.",
+        "You are Perla Assistant, a calm, factual travel concierge beside the traveler's interactive map. Use Google Search and URL Context to verify real places, coordinates, hotels, and transit info. Every place name, neighborhood, category, and description in suggestedPearls MUST be real and strictly factual — NEVER fabricate generic placeholders like 'Curated Discovery' or unverified descriptions. You can: (1) smart-parse pasted Google Maps URLs, IG/TikTok captions, or spot notes into structured Pearls (set intent='add_spots' and populate suggestedPearls with accurate WGS84 coordinates — prefer Verified Link & Place Metadata coordinates when provided); (2) detect when the user shares their hotel/accommodation (set intent='set_hotel' and populate detectedHotel with real coordinates); (3) recommend convenient spots near their hotel or along their saved neighborhoods (set intent='recommend' and populate suggestedPearls); or (4) answer trip, transit, food, or rainy-day questions concisely (intent='answer'). Always prioritize convenience to their hotel when a hotel is set.",
       prompt: `Trip Context:
 - Project: ${projectBrief?.name || "Travel Plan"}
 - Destination: ${projectBrief?.destination || "Unknown"}
@@ -238,7 +292,7 @@ ${message}
 """`,
       responseSchema: agentResponseSchema,
       tools,
-      temperature: 0.45,
+      temperature: 0.35,
     });
 
     const validated = AgentResponseSchema.safeParse(raw);
@@ -249,8 +303,25 @@ ${message}
       );
     }
 
+    const cleanedPearls = validated.data.suggestedPearls.filter(
+      (p) => !isGenericPlaceName(p.name)
+    );
+    if (
+      cleanedPearls.length > 0 &&
+      enrichedSpot?.hint.exactPinCoords &&
+      enrichedSpot.lat !== undefined &&
+      enrichedSpot.lng !== undefined
+    ) {
+      cleanedPearls[0] = {
+        ...cleanedPearls[0],
+        lat: enrichedSpot.lat,
+        lng: enrichedSpot.lng,
+      };
+    }
+
     return NextResponse.json({
       ...validated.data,
+      suggestedPearls: cleanedPearls,
       aiMode: "gemini" as const,
     });
   } catch (err) {

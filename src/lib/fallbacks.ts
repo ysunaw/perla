@@ -145,13 +145,20 @@ const KNOWN_SPOTS: KnownSpot[] = [
 const CITY_ANCHORS: { keywords: string[]; lat: number; lng: number; label: string }[] = [
   { keywords: ["kyoto", "gion", "arashiyama", "higashiyama"], lat: 35.0116, lng: 135.7681, label: "Kyoto" },
   { keywords: ["osaka", "namba", "dotonbori", "umeda"], lat: 34.6937, lng: 135.5023, label: "Osaka" },
-  { keywords: ["tokyo", "shibuya", "shinjuku", "omotesando", "japan"], lat: 35.6762, lng: 139.725, label: "Central Tokyo" },
-  { keywords: ["seoul", "seongsu", "euljiro", "korea"], lat: 37.5519, lng: 127.019, label: "Central Seoul" },
-  { keywords: ["lisbon", "lisboa", "alfama", "portugal"], lat: 38.7139, lng: -9.146, label: "Central Lisbon" },
-  { keywords: ["paris", "marais", "france"], lat: 48.8566, lng: 2.3522, label: "Le Marais, Paris" },
-  { keywords: ["mexico", "cdmx", "roma norte", "condesa"], lat: 19.4194, lng: -99.162, label: "Roma Norte, CDMX" },
-  { keywords: ["new york", "nyc", "brooklyn", "manhattan"], lat: 40.7216, lng: -73.995, label: "Lower East Side, NYC" },
-  { keywords: ["london", "shoreditch", "soho"], lat: 51.5245, lng: -0.078, label: "Shoreditch, London" },
+  { keywords: ["tokyo", "shibuya", "shinjuku", "omotesando", "japan"], lat: 35.6762, lng: 139.725, label: "Tokyo" },
+  { keywords: ["seoul", "seongsu", "euljiro", "korea"], lat: 37.5519, lng: 127.019, label: "Seoul" },
+  { keywords: ["lisbon", "lisboa", "alfama", "portugal"], lat: 38.7139, lng: -9.146, label: "Lisbon" },
+  { keywords: ["paris", "marais", "france"], lat: 48.8566, lng: 2.3522, label: "Paris" },
+  { keywords: ["mexico", "cdmx", "roma norte", "condesa"], lat: 19.4194, lng: -99.162, label: "Mexico City" },
+  { keywords: ["new york", "nyc", "brooklyn", "manhattan"], lat: 40.7128, lng: -74.006, label: "New York" },
+  { keywords: ["london", "shoreditch", "soho"], lat: 51.5074, lng: -0.1278, label: "London" },
+  { keywords: ["san francisco", "sf"], lat: 37.7749, lng: -122.4194, label: "San Francisco" },
+  { keywords: ["los angeles", "la"], lat: 34.0522, lng: -118.2437, label: "Los Angeles" },
+  { keywords: ["rome", "roma", "italy"], lat: 41.9028, lng: 12.4964, label: "Rome" },
+  { keywords: ["barcelona", "spain"], lat: 41.3874, lng: 2.1686, label: "Barcelona" },
+  { keywords: ["amsterdam", "netherlands"], lat: 52.3676, lng: 4.9041, label: "Amsterdam" },
+  { keywords: ["taipei", "taiwan"], lat: 25.033, lng: 121.5654, label: "Taipei" },
+  { keywords: ["bangkok", "thailand"], lat: 13.7563, lng: 100.5018, label: "Bangkok" },
 ];
 
 function extractCoordinatesFromText(
@@ -177,9 +184,13 @@ function extractCoordinatesFromText(
 }
 
 function guessNameFromInput(text: string): string {
-  const placeMatch = text.match(/\/place\/([^/@?]+)/i);
+  const placeMatch = text.match(/\/place\/([^/@?#]+)/i);
   if (placeMatch?.[1]) {
-    return decodeURIComponent(placeMatch[1].replace(/\+/g, " ")).trim();
+    try {
+      return decodeURIComponent(placeMatch[1].replace(/\+/g, " ")).trim();
+    } catch {
+      return placeMatch[1].replace(/\+/g, " ").trim();
+    }
   }
   const withoutUrls = text.replace(/https?:\/\/\S+/g, "").trim();
   if (withoutUrls.length > 0) {
@@ -188,30 +199,30 @@ function guessNameFromInput(text: string): string {
       .replace(/^["'•\-*#\s]+/, "")
       .replace(/^(check out|go to|visit|try|must visit|love|obsessed with)\s+/i, "")
       .trim();
-    if (cleaned.length >= 3) {
-      return cleaned.slice(0, 56);
+    if (cleaned.length >= 2) {
+      return cleaned.slice(0, 72);
     }
   }
-  return "Curated Discovery";
+  return "";
 }
 
 function inferCategory(lower: string): string {
-  if (/coffee|espresso|matcha|tea|cafe|roast|kissaten|bakery/.test(lower)) {
+  if (/coffee|espresso|matcha|tea|cafe|café|roast|kissaten|bakery|patisserie/.test(lower)) {
     return "Coffee & Tea";
   }
-  if (/ramen|sushi|izakaya|yakitori|restaurant|bistro|udon|omakase|food|eat|dinner|lunch|taco|nata/.test(lower)) {
+  if (/ramen|sushi|izakaya|yakitori|restaurant|bistro|udon|omakase|pizza|pizzeria|trattoria|deli|food|eat|dinner|lunch|taco|nata|brasserie|eatery/.test(lower)) {
     return "Dining";
   }
-  if (/bar|cocktail|jazz|vinyl|wine|pub|night|speakeasy|club/.test(lower)) {
+  if (/bar|cocktail|jazz|vinyl|wine|pub|night|speakeasy|club|brewery/.test(lower)) {
     return "Nightlife";
   }
-  if (/museum|gallery|art|temple|shrine|book|library/.test(lower)) {
+  if (/museum|gallery|art|temple|shrine|book|library|theatre|theater/.test(lower)) {
     return "Culture & Art";
   }
-  if (/architect|kengo kuma|tadao ando|pavilion|building|brutalist/.test(lower)) {
+  if (/architect|kengo kuma|tadao ando|pavilion|building|brutalist|cathedral|monument|bridge/.test(lower)) {
     return "Architecture";
   }
-  if (/park|garden|river|forest|hill|nature|pond|beach|view/.test(lower)) {
+  if (/park|garden|river|forest|hill|nature|pond|beach|view|botanical/.test(lower)) {
     return "Nature & Parks";
   }
   if (/vintage|shop|boutique|craft|ceramic|market|store|record/.test(lower)) {
@@ -220,32 +231,52 @@ function inferCategory(lower: string): string {
   return "Hidden Gem";
 }
 
-export function fallbackExtractPearl(text: string, contextCity?: string) {
+export function fallbackExtractPearl(
+  text: string,
+  contextCity?: string,
+  enriched?: {
+    name?: string;
+    lat?: number;
+    lng?: number;
+    category?: string;
+    neighborhood?: string;
+    summary?: string;
+    vibeTags?: string[];
+    estimatedDurationMins?: number;
+    websiteUrl?: string;
+  }
+) {
   const lower = text.toLowerCase();
   const combined = `${lower} ${(contextCity || "").toLowerCase()}`;
 
-  for (const spot of KNOWN_SPOTS) {
-    if (spot.keywords.some((kw) => lower.includes(kw))) {
-      return {
-        name: spot.name,
-        lat: spot.lat,
-        lng: spot.lng,
-        category: spot.category,
-        neighborhood: spot.neighborhood,
-        estimatedDurationMins: spot.estimatedDurationMins,
-        vibeTags: spot.vibeTags,
-        summary: spot.summary,
-      };
+  // Only match curated seed shortcuts when there's no fresher verified enrichment with explicit coordinates
+  if (!enriched?.lat) {
+    for (const spot of KNOWN_SPOTS) {
+      if (spot.keywords.some((kw) => lower.includes(kw))) {
+        return {
+          name: spot.name,
+          lat: spot.lat,
+          lng: spot.lng,
+          category: spot.category,
+          neighborhood: spot.neighborhood,
+          estimatedDurationMins: spot.estimatedDurationMins,
+          vibeTags: spot.vibeTags,
+          summary: spot.summary,
+        };
+      }
     }
   }
 
   const coords = extractCoordinatesFromText(text);
-  const name = guessNameFromInput(text);
-  const category = inferCategory(lower);
+  const guessedName = guessNameFromInput(text);
+  const name = (enriched?.name || guessedName || contextCity || "Pinned Place").trim();
+  const category = enriched?.category || inferCategory(`${name} ${text}`.toLowerCase());
 
   const anchor =
     CITY_ANCHORS.find((c) => c.keywords.some((kw) => combined.includes(kw))) ||
     CITY_ANCHORS[0];
+  const fallbackCityLabel = contextCity?.trim() || anchor.label;
+  const neighborhood = (enriched?.neighborhood || fallbackCityLabel).trim();
 
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -254,17 +285,32 @@ export function fallbackExtractPearl(text: string, contextCity?: string) {
   const latOffset = ((hash % 100) - 50) * 0.0008;
   const lngOffset = ((Math.floor(hash / 100) % 100) - 50) * 0.001;
 
+  const noteText = text.replace(/https?:\/\/\S+/g, "").trim();
+  const fallbackSummary =
+    enriched?.summary && enriched.summary.trim().length >= 10
+      ? enriched.summary.trim().slice(0, 380)
+      : noteText.length >= 20 && noteText.toLowerCase() !== name.toLowerCase()
+      ? noteText.slice(0, 260)
+      : `${name} — ${category} in ${neighborhood}.`;
+
   return {
     name,
-    lat: coords ? coords.lat : Number((anchor.lat + latOffset).toFixed(4)),
-    lng: coords ? coords.lng : Number((anchor.lng + lngOffset).toFixed(4)),
+    lat:
+      enriched?.lat ??
+      (coords ? coords.lat : Number((anchor.lat + latOffset).toFixed(4))),
+    lng:
+      enriched?.lng ??
+      (coords ? coords.lng : Number((anchor.lng + lngOffset).toFixed(4))),
     category,
-    neighborhood: anchor.label,
-    estimatedDurationMins: category === "Coffee & Tea" ? 45 : 75,
-    vibeTags: [category.split(" ")[0], "Local Find", "Curated"],
-    summary:
-      text.replace(/https?:\/\/\S+/g, "").trim().slice(0, 180) ||
-      `Saved spot shucked from your pasted link — ready to route inside PERLA.`,
+    neighborhood,
+    estimatedDurationMins:
+      enriched?.estimatedDurationMins ?? (category === "Coffee & Tea" ? 45 : 75),
+    vibeTags:
+      enriched?.vibeTags && enriched.vibeTags.length > 0
+        ? enriched.vibeTags
+        : [category, neighborhood.split(",")[0]].filter(Boolean),
+    summary: fallbackSummary,
+    ...(enriched?.websiteUrl ? { websiteUrl: enriched.websiteUrl } : {}),
   };
 }
 

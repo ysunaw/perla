@@ -21,6 +21,7 @@ import {
   geocodePlaceName,
   parseCoordsFromUrlOrHtml,
   parsePlaceNameFromGoogleUrl,
+  resolveAndEnrichPlace,
   ResolvedPlaceHint,
   searchPlaces,
 } from "@/lib/urlResolver";
@@ -73,33 +74,30 @@ export function extractPearlApi(params: {
   }>("/api/extract", params, async () => {
     const city = params.projectBrief?.destination || params.contextCity;
     const rawUrl = extractUrlFromText(params.text);
-    const urlName = rawUrl ? parsePlaceNameFromGoogleUrl(rawUrl) : undefined;
-    const urlCoords = rawUrl ? parseCoordsFromUrlOrHtml(rawUrl) : null;
-    const base = fallbackExtractPearl(urlName || params.text, city);
+    const enriched = await resolveAndEnrichPlace({
+      text: params.text,
+      cityContext: city,
+      isServer: false,
+    });
 
-    if (urlName) {
-      base.name = urlName;
+    if (!enriched.resolved) {
+      throw new Error(
+        enriched.unresolvedReason ||
+          "Couldn't read the place name from this link automatically. Add the place name alongside the link or paste the full Google Maps URL."
+      );
     }
-    if (urlCoords) {
-      base.lat = urlCoords.lat;
-      base.lng = urlCoords.lng;
-    } else {
-      const geoQuery =
-        urlName ||
-        params.text.replace(/https?:\/\/[^\s]+/gi, "").trim() ||
-        base.name;
-      const geo = await geocodePlaceName(geoQuery, city);
-      if (geo?.lat !== undefined && geo?.lng !== undefined) {
-        base.lat = geo.lat;
-        base.lng = geo.lng;
-        if (geo.name && (!urlName || urlName.length < 3)) {
-          base.name = geo.name;
-        }
-        if (geo.neighborhood) {
-          base.neighborhood = geo.neighborhood;
-        }
-      }
-    }
+
+    const base = fallbackExtractPearl(params.text, city, {
+      name: enriched.name,
+      lat: enriched.lat,
+      lng: enriched.lng,
+      category: enriched.category,
+      neighborhood: enriched.neighborhood,
+      summary: enriched.summary,
+      vibeTags: enriched.vibeTags,
+      estimatedDurationMins: enriched.estimatedDurationMins,
+      websiteUrl: enriched.websiteUrl,
+    });
 
     return {
       pearl: {
@@ -241,21 +239,42 @@ export function askTravelAgentApi(params: {
       Omit<Pearl, "id" | "createdAt" | "sourceNote"> & { sourceUrl?: string }
     > = res.suggestedPearls.map((p) => ({ ...p }));
 
-    if (suggestedPearls.length > 0 && rawUrl) {
-      const first = suggestedPearls[0];
-      first.sourceUrl = rawUrl;
-      if (urlName) first.name = urlName;
-      if (urlCoords) {
-        first.lat = urlCoords.lat;
-        first.lng = urlCoords.lng;
-      } else {
-        const geo = await geocodePlaceName(urlName || first.name, city);
-        if (geo?.lat !== undefined && geo?.lng !== undefined) {
-          first.lat = geo.lat;
-          first.lng = geo.lng;
-          if (geo.neighborhood) first.neighborhood = geo.neighborhood;
-        }
+    if (res.intent === "add_spots" && suggestedPearls.length > 0) {
+      const enriched = await resolveAndEnrichPlace({
+        text: params.message.replace(/^(add|save|pin|shuck)\s+/i, ""),
+        cityContext: city,
+        isServer: false,
+      });
+
+      if (!enriched.resolved) {
+        return {
+          reply:
+            enriched.unresolvedReason ||
+            "I couldn't read the place name from that link automatically. Try sending the place name alongside the link (e.g. `Joe's Pizza https://...`) or paste the full Google Maps URL.",
+          intent: "answer" as const,
+          detectedHotel: null,
+          suggestedPearls: [],
+          aiMode: "demo",
+        };
       }
+
+      const first = suggestedPearls[0];
+      const updated = {
+        ...first,
+        name: enriched.name,
+        lat: enriched.lat ?? first.lat,
+        lng: enriched.lng ?? first.lng,
+        category: enriched.category,
+        neighborhood: enriched.neighborhood || first.neighborhood,
+        summary: enriched.summary,
+        vibeTags:
+          enriched.vibeTags.length > 0 ? enriched.vibeTags : first.vibeTags,
+        estimatedDurationMins: enriched.estimatedDurationMins,
+        ...(enriched.websiteUrl ? { websiteUrl: enriched.websiteUrl } : {}),
+        ...(rawUrl ? { sourceUrl: rawUrl } : {}),
+      };
+      suggestedPearls[0] = updated;
+      res.reply = `Saved **${updated.name}** in ${updated.neighborhood} (${updated.category}) and pinned it onto your map!`;
     }
 
     return {

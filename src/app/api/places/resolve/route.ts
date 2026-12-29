@@ -4,6 +4,7 @@ import {
   geocodePlaceName,
   isSafePublicUrl,
   resolvePastedUrl,
+  reverseGeocode,
 } from "@/lib/urlResolver";
 import { checkRateLimit, getClientIdentifier } from "@/lib/rateLimit";
 
@@ -67,6 +68,18 @@ export async function POST(request: Request) {
           },
         });
       }
+    }
+  } else if (!hint.neighborhood || !hint.address) {
+    const rev = await reverseGeocode(hint.lat, hint.lng);
+    if (rev) {
+      return NextResponse.json({
+        place: {
+          ...hint,
+          name: hint.name || rev.name,
+          neighborhood: hint.neighborhood || rev.neighborhood,
+          address: hint.address || rev.address,
+        },
+      });
     }
   }
 
