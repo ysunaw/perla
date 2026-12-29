@@ -439,5 +439,32 @@ export function getDirectionsApi(params: {
   });
 }
 
+export function generateCityStampApi(params: {
+  destination: string;
+  tripName?: string;
+  instructions?: string;
+  avoidLabels?: string[];
+}) {
+  return postJsonOrFallback<{
+    stamp: import("@/lib/cityStamp").CustomCityStampData;
+    encoded: string;
+    aiMode: "gemini" | "demo";
+  }>("/api/city-stamp", params, async () => {
+    const { encodeCustomStamp, generateFallbackCityStamp } = await import(
+      "@/lib/cityStamp"
+    );
+    const stamp = generateFallbackCityStamp(
+      params.destination,
+      params.tripName,
+      params.avoidLabels || []
+    );
+    return {
+      stamp,
+      encoded: encodeCustomStamp(stamp),
+      aiMode: "demo",
+    };
+  });
+}
+
 
 

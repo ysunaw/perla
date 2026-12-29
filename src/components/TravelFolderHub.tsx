@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
-import { CityStampIcon } from "./CityStampIcon";
+import { CityStampIcon, getCityStampDescription } from "./CityStampIcon";
 import { RetroPostmarkStamp } from "./Y2KStickers";
 import { ProjectFormModal } from "./ProjectFormModal";
 import { ExportTripModal } from "./ExportTripModal";
@@ -1080,7 +1080,14 @@ export function TravelFolderHub() {
                           aria-hidden="true"
                           className={`perla-tape-flat ${palette.tapeBg} ${palette.tapePattern} pointer-events-none absolute -top-1 left-1/2 z-10 h-3 w-11 -translate-x-1/2 -rotate-3`}
                         />
-                        <span className="perla-stamp-2d relative flex h-12 w-12 rotate-2 items-center justify-center rounded-xl p-1.5 transition-transform duration-200 group-hover:-rotate-2 sm:h-14 sm:w-14">
+                        <span
+                          title={getCityStampDescription(
+                            project.emoji,
+                            project.destination,
+                            project.name
+                          )}
+                          className="perla-stamp-2d relative flex h-12 w-12 rotate-2 items-center justify-center rounded-xl p-1.5 transition-transform duration-200 group-hover:-rotate-2 sm:h-14 sm:w-14"
+                        >
                           <CityStampIcon
                             stamp={project.emoji}
                             destination={project.destination}

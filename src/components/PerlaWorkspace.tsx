@@ -24,7 +24,7 @@ import {
   User,
 } from "lucide-react";
 import { PerlaLogo } from "./PerlaLogo";
-import { CityStampIcon } from "./CityStampIcon";
+import { CityStampIcon, getCityStampDescription } from "./CityStampIcon";
 import { Y2KSparkleSticker } from "./Y2KStickers";
 import { MapCanvas } from "./MapCanvas";
 import type { MapFocusTarget } from "./LeafletMap";
@@ -650,7 +650,17 @@ export function PerlaWorkspace({
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
             <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               {/* Unique Per-Trip Postage Stamp Icon */}
-              <span className="perla-stamp relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl p-1.5 sm:h-12 sm:w-12">
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(true)}
+                title={`${getCityStampDescription(
+                  activeProject.emoji,
+                  activeProject.destination,
+                  activeProject.name
+                )} · Click to swap sticker or craft a surprise city stamp`}
+                aria-label="Edit trip details and city stamp"
+                className="perla-stamp relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl p-1.5 transition-transform hover:-rotate-3 sm:h-12 sm:w-12"
+              >
                 <CityStampIcon
                   stamp={activeProject.emoji}
                   destination={activeProject.destination}
@@ -661,7 +671,7 @@ export function PerlaWorkspace({
                   size={15}
                   className="absolute -right-1.5 -top-1.5 rotate-12"
                 />
-              </span>
+              </button>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">
                   <h1 className="truncate font-display text-[23px] font-normal leading-tight tracking-tight text-plum sm:text-[26px]">

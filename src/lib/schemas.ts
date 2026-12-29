@@ -258,7 +258,7 @@ export const CreateProjectRequestSchema = z.object({
   hotel: HotelStaySchema.nullable().optional(),
   instructions: z.string().max(4000).default(""),
   accent: ProjectAccentSchema.default("violet"),
-  emoji: z.string().max(32).default("oyster"),
+  emoji: z.string().max(12000).default("oyster"),
 });
 
 export const PatchProjectRequestSchema = z.object({
@@ -273,7 +273,7 @@ export const PatchProjectRequestSchema = z.object({
   hotel: HotelStaySchema.nullable().optional(),
   instructions: z.string().max(4000).optional(),
   accent: ProjectAccentSchema.optional(),
-  emoji: z.string().max(32).optional(),
+  emoji: z.string().max(12000).optional(),
   googleMapUrl: z.string().max(1000).nullable().optional(),
   pearls: z.array(z.any()).optional(),
   itinerary: z.any().nullable().optional(),
@@ -350,4 +350,19 @@ export const PearlInsightsResponseSchema = z.object({
     .min(1)
     .max(6),
 });
+
+// 9. /api/city-stamp — AI Unique City Sticker Stamp Generator
+export const CityStampRequestSchema = z.object({
+  destination: z.string().trim().min(1, "Enter a destination to craft a city stamp.").max(120),
+  tripName: z.string().trim().max(120).optional(),
+  instructions: z.string().trim().max(500).optional(),
+  avoidLabels: z.array(z.string().trim().max(60)).max(12).default([]),
+});
+
+export const CityStampResponseSchema = z.object({
+  label: z.string().trim().min(2).max(40),
+  motif: z.string().trim().min(6).max(160),
+  svg: z.string().trim().min(20).max(9000),
+});
+
 

@@ -11,7 +11,9 @@ import {
   Loader2,
   MapPin,
   Plus,
+  RefreshCw,
   Sparkles,
+  Wand2,
   X,
 } from "lucide-react";
 import {
@@ -28,15 +30,18 @@ import { CreateProjectInput } from "@/hooks/useTravelProjects";
 import {
   CITY_STAMP_OPTIONS,
   CityStampIcon,
-  CityStampId,
-  inferCityStampId,
-  resolveCityStampId,
+  GeneralizedStampId,
+  getCityStampDescription,
+  isGeneralizedStampId,
+  SurpriseStampBadge,
 } from "./CityStampIcon";
 import {
   askTravelAgentApi,
   extractPearlApi,
+  generateCityStampApi,
   searchPlacesApi,
 } from "@/lib/apiClient";
+import { CustomCityStampData, parseCustomStamp } from "@/lib/cityStamp";
 import {
   extractUrlFromText,
   parsePlaceNameFromGoogleUrl,
@@ -205,8 +210,18 @@ export function ProjectFormModal({
 
   const [instructions, setInstructions] = useState("");
   const [accent, setAccent] = useState<ProjectAccent>("violet");
-  const [stampId, setStampId] = useState<CityStampId>("oyster");
-  const [manuallyPickedStamp, setManuallyPickedStamp] = useState(false);
+  const [stampMode, setStampMode] = useState<"surprise" | "sticker">("surprise");
+  const [stickerId, setStickerId] = useState<GeneralizedStampId>("oyster");
+  const [legacyStampId, setLegacyStampId] = useState<string | null>(null);
+  const [generatedStamp, setGeneratedStamp] =
+    useState<CustomCityStampData | null>(null);
+  const [generatedStampEncoded, setGeneratedStampEncoded] = useState<
+    string | null
+  >(null);
+  const [generatedForDest, setGeneratedForDest] = useState("");
+  const [triedStampLabels, setTriedStampLabels] = useState<string[]>([]);
+  const [isGeneratingStamp, setIsGeneratingStamp] = useState(false);
+  const [stampError, setStampError] = useState<string | null>(null);
 
   // Smoothly scroll the spotlighted modal section into view during the walkthrough
   useEffect(() => {
@@ -230,6 +245,8 @@ export function ProjectFormModal({
     setAreaInput("");
     setStagedPearls([]);
     setPasteNotice(null);
+    setIsGeneratingStamp(false);
+    setStampError(null);
 
     if (mode === "edit" && initialProject) {
       setName(initialProject.name);
@@ -245,14 +262,36 @@ export function ProjectFormModal({
       setHotelNotes(initialProject.hotel?.notes || "");
       setInstructions(initialProject.instructions);
       setAccent(initialProject.accent);
-      setStampId(
-        resolveCityStampId(
-          initialProject.emoji,
-          initialProject.destination,
-          initialProject.name
-        )
-      );
-      setManuallyPickedStamp(true);
+
+      const parsedCustom = parseCustomStamp(initialProject.emoji);
+      if (parsedCustom) {
+        setStampMode("surprise");
+        setStickerId("oyster");
+        setLegacyStampId(null);
+        setGeneratedStamp(parsedCustom);
+        setGeneratedStampEncoded(initialProject.emoji);
+        setGeneratedForDest(
+          (initialProject.destination || initialProject.name).trim().toLowerCase()
+        );
+        setTriedStampLabels([parsedCustom.label]);
+      } else if (isGeneralizedStampId(initialProject.emoji)) {
+        setStampMode("sticker");
+        setStickerId(initialProject.emoji);
+        setLegacyStampId(null);
+        setGeneratedStamp(null);
+        setGeneratedStampEncoded(null);
+        setGeneratedForDest("");
+        setTriedStampLabels([]);
+      } else {
+        // Preserve existing city-specific legacy stamp (e.g. demo trips) until user swaps it
+        setStampMode("sticker");
+        setStickerId("oyster");
+        setLegacyStampId(initialProject.emoji || null);
+        setGeneratedStamp(null);
+        setGeneratedStampEncoded(null);
+        setGeneratedForDest("");
+        setTriedStampLabels([]);
+      }
     } else {
       setName("");
       setDestination("");
@@ -267,8 +306,14 @@ export function ProjectFormModal({
       setHotelNotes("");
       setInstructions("");
       setAccent("violet");
-      setStampId("oyster");
-      setManuallyPickedStamp(false);
+      // Default new trips to AI Surprise so every city gets a unique bespoke sticker
+      setStampMode("surprise");
+      setStickerId("oyster");
+      setLegacyStampId(null);
+      setGeneratedStamp(null);
+      setGeneratedStampEncoded(null);
+      setGeneratedForDest("");
+      setTriedStampLabels([]);
     }
   }, [open, mode, initialProject]);
 
@@ -287,12 +332,55 @@ export function ProjectFormModal({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [destDropdownOpen]);
 
-  // Automatically personalize the city stamp as the user types a destination/name
-  useEffect(() => {
-    if (!open || manuallyPickedStamp) return;
-    const inferred = inferCityStampId(destination, name);
-    setStampId(inferred);
-  }, [destination, name, open, manuallyPickedStamp]);
+  const stampTargetCity = (destination.trim() || name.trim()).trim();
+  const stampTargetKey = stampTargetCity.toLowerCase();
+  const hasFreshGeneratedStamp = Boolean(
+    generatedStamp &&
+      generatedStampEncoded &&
+      stampTargetKey.length > 0 &&
+      generatedForDest === stampTargetKey
+  );
+
+  const handleGenerateCityStamp = useCallback(
+    async (reroll = false): Promise<string | null> => {
+      const target = (destination.trim() || name.trim()).trim();
+      if (!target) {
+        setStampError("Add a destination first so we know which city to draw!");
+        return null;
+      }
+      const targetKey = target.toLowerCase();
+      setIsGeneratingStamp(true);
+      setStampError(null);
+      try {
+        const avoidLabels =
+          reroll && generatedForDest === targetKey ? triedStampLabels : [];
+        const res = await generateCityStampApi({
+          destination: target,
+          tripName: name.trim() || undefined,
+          instructions: instructions.trim() || undefined,
+          avoidLabels,
+        });
+        setGeneratedStamp(res.stamp);
+        setGeneratedStampEncoded(res.encoded);
+        setGeneratedForDest(targetKey);
+        setTriedStampLabels((prev) => {
+          const base = generatedForDest === targetKey ? prev : [];
+          return Array.from(new Set([...base, res.stamp.label])).slice(-8);
+        });
+        return res.encoded;
+      } catch (err) {
+        setStampError(
+          err instanceof Error
+            ? err.message
+            : "Couldn't sketch a city stamp right now — try again!"
+        );
+        return null;
+      } finally {
+        setIsGeneratingStamp(false);
+      }
+    },
+    [destination, name, instructions, generatedForDest, triedStampLabels]
+  );
 
   // Live destination autocomplete search via backend /api/places/search
   useEffect(() => {
@@ -644,7 +732,14 @@ export function ProjectFormModal({
     if (formRef.current && !formRef.current.reportValidity()) {
       return;
     }
-    if (!name.trim() || isFindingHotel || hasExtractingPearls) return;
+    if (
+      !name.trim() ||
+      isFindingHotel ||
+      hasExtractingPearls ||
+      isGeneratingStamp
+    ) {
+      return;
+    }
 
     // Include any uncommitted text currently sitting in the area tag input
     const finalAreaTags = [...areaTags];
@@ -676,6 +771,17 @@ export function ProjectFormModal({
       if (autoResolved) finalHotel = autoResolved;
     }
 
+    // Resolve final city stamp: either already-generated AI stamp, surprise-on-create AI stamp, or selected cute sticker
+    let finalEmoji: string = legacyStampId || stickerId;
+    if (stampMode === "surprise") {
+      if (hasFreshGeneratedStamp && generatedStampEncoded) {
+        finalEmoji = generatedStampEncoded;
+      } else {
+        const crafted = await handleGenerateCityStamp(false);
+        finalEmoji = crafted || generatedStampEncoded || "oyster";
+      }
+    }
+
     const readyPearls = stagedPearls
       .map((s) => s.pearl)
       .filter((p): p is Omit<Pearl, "id" | "createdAt"> => Boolean(p));
@@ -692,7 +798,7 @@ export function ProjectFormModal({
       hotel: finalHotel,
       instructions: instructions.trim(),
       accent,
-      emoji: stampId,
+      emoji: finalEmoji,
       initialPearls: readyPearls.length > 0 ? readyPearls : undefined,
     });
   };
@@ -712,6 +818,13 @@ export function ProjectFormModal({
     flexibleWindow
   );
   const hasExtractingPearls = stagedPearls.some((p) => p.status === "loading");
+
+  const headerStampValue =
+    stampMode === "surprise"
+      ? hasFreshGeneratedStamp && generatedStampEncoded
+        ? generatedStampEncoded
+        : "surprise"
+      : legacyStampId || stickerId;
 
   return (
     <div
@@ -733,13 +846,24 @@ export function ProjectFormModal({
           className={`flex shrink-0 items-center justify-between border-b px-5 py-3.5 sm:px-6 sm:py-4 ${currentAccent.bg} ${currentAccent.border} ${currentAccent.text}`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 shadow-soft-sm sm:h-11 sm:w-11">
-              <CityStampIcon
-                stamp={stampId}
-                destination={destination}
-                name={name}
-                size={30}
-              />
+            <span
+              title={
+                stampMode === "surprise" && !hasFreshGeneratedStamp
+                  ? "Surprise me — unique city stamp"
+                  : getCityStampDescription(headerStampValue, destination, name)
+              }
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/90 shadow-soft-sm sm:h-11 sm:w-11"
+            >
+              {isGeneratingStamp ? (
+                <Loader2 className="h-5 w-5 animate-spin text-lavender" />
+              ) : (
+                <CityStampIcon
+                  stamp={headerStampValue}
+                  destination={destination}
+                  name={name}
+                  size={30}
+                />
+              )}
             </span>
             <div className="min-w-0">
               <span className="text-[11px] font-semibold opacity-75">
@@ -1373,28 +1497,94 @@ export function ProjectFormModal({
               </div>
             </div>
 
-            {/* Personalized City Icon Stamp Picker */}
+            {/* City Stamp — Surprise me + Generalized Cute Stickers */}
             <div>
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
                 <span className="text-xs font-semibold text-plum-700">
                   City Stamp
                 </span>
                 <span className="text-[11px] text-plum-500">
-                  Choose a stamp or let us take care of this one too
+                  Pick a cute sticker or let us surprise you with a unique city stamp
                 </span>
               </div>
+
+              {legacyStampId && stampMode === "sticker" && (
+                <div className="mb-2 flex items-center justify-between gap-2.5 rounded-2xl border border-lilac-200 bg-lilac-50/70 px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="perla-stamp-2d flex h-9 w-9 shrink-0 items-center justify-center rounded-xl p-1">
+                      <CityStampIcon
+                        stamp={legacyStampId}
+                        destination={destination}
+                        name={name}
+                        size={26}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[11px] font-semibold text-plum">
+                        Current: {getCityStampDescription(legacyStampId, destination, name)}
+                      </p>
+                      <p className="text-[10px] text-plum-500">
+                        Pick any sticker below or tap Surprise me to refresh
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {/* Featured Tile #1: Surprise me Unique City Stamp */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStampMode("surprise");
+                    setLegacyStampId(null);
+                    setStampError(null);
+                    if (
+                      stampTargetCity &&
+                      !hasFreshGeneratedStamp &&
+                      !isGeneratingStamp
+                    ) {
+                      void handleGenerateCityStamp(false);
+                    }
+                  }}
+                  title="Surprise me! Craft a unique sticker celebrating this city's special charm"
+                  className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2.5 transition sm:py-2 ${
+                    stampMode === "surprise"
+                      ? "border-lavender bg-gradient-to-br from-[#F4ECFF] via-[#FFF4FA] to-[#FFFDF0] shadow-soft-sm ring-1 ring-lavender/35"
+                      : "border-dashed border-lavender/50 bg-gradient-to-br from-[#FAF6FF] to-[#FFF9FC] hover:border-lavender hover:bg-lilac-50"
+                  }`}
+                >
+                  {isGeneratingStamp ? (
+                    <span className="flex h-7 w-7 items-center justify-center">
+                      <Loader2 className="h-5 w-5 animate-spin text-lavender" />
+                    </span>
+                  ) : hasFreshGeneratedStamp && generatedStampEncoded ? (
+                    <CityStampIcon stamp={generatedStampEncoded} size={28} />
+                  ) : (
+                    <SurpriseStampBadge size={28} />
+                  )}
+                  <span className="max-w-full truncate text-[10px] font-bold text-lavender-700">
+                    Surprise me
+                  </span>
+                </button>
+
+                {/* Generalized Cute Stickers */}
                 {CITY_STAMP_OPTIONS.map((opt) => {
-                  const active = stampId === opt.id;
+                  const active =
+                    stampMode === "sticker" &&
+                    !legacyStampId &&
+                    stickerId === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => {
-                        setStampId(opt.id);
-                        setManuallyPickedStamp(true);
+                        setStampMode("sticker");
+                        setStickerId(opt.id);
+                        setLegacyStampId(null);
+                        setStampError(null);
                       }}
-                      title={`${opt.label} (${opt.cityHint})`}
+                      title={`${opt.label} · ${opt.vibeHint}`}
                       className={`flex flex-col items-center justify-center gap-1 rounded-2xl border px-1.5 py-2.5 transition sm:py-2 ${
                         active
                           ? "border-lavender bg-lilac-100 shadow-soft-sm ring-1 ring-lavender/30"
@@ -1409,6 +1599,100 @@ export function ProjectFormModal({
                   );
                 })}
               </div>
+
+              {/* Surprise me Interactive Card (Reveal / Peek / Re-roll) */}
+              {stampMode === "surprise" && (
+                <div className="mt-2.5 rounded-2xl border border-dashed border-lavender/45 bg-gradient-to-r from-[#F8F3FF] via-[#FFF8FC] to-[#FFFDF4] p-3">
+                  {isGeneratingStamp ? (
+                    <div className="flex items-center gap-3">
+                      <span className="perla-stamp-2d flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/90">
+                        <Loader2 className="h-5 w-5 animate-spin text-lavender" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-plum">
+                          Sketching a unique stamp for{" "}
+                          {stampTargetCity.split(",")[0] || "your city"}…
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-plum-600">
+                          Finding an iconic local food, landmark, or charm to draw
+                        </p>
+                      </div>
+                    </div>
+                  ) : hasFreshGeneratedStamp &&
+                    generatedStamp &&
+                    generatedStampEncoded ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="perla-stamp-2d flex h-12 w-12 shrink-0 -rotate-2 items-center justify-center rounded-xl p-1">
+                          <CityStampIcon
+                            stamp={generatedStampEncoded}
+                            size={38}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-xs font-bold text-plum">
+                              {generatedStamp.label}
+                            </span>
+                            <span className="rounded-full bg-lavender/15 px-2 py-0.5 text-[9.5px] font-semibold text-lavender-700">
+                              Unique City Stamp
+                            </span>
+                          </div>
+                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-plum-600">
+                            {generatedStamp.motif}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleGenerateCityStamp(true)}
+                        disabled={isGeneratingStamp}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-lavender/40 bg-white px-3 py-1.5 text-[11px] font-semibold text-plum transition hover:border-lavender hover:bg-lilac-50 disabled:opacity-50"
+                      >
+                        <RefreshCw className="h-3 w-3 text-lavender" />
+                        New Surprise
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="perla-stamp-2d flex h-11 w-11 shrink-0 rotate-2 items-center justify-center rounded-xl p-1">
+                          <SurpriseStampBadge size={34} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-plum">
+                            {stampTargetCity
+                              ? `Surprise stamp ready for ${stampTargetCity.split(",")[0]}!`
+                              : "Surprise me"}
+                          </p>
+                          <p className="mt-0.5 text-[11px] leading-snug text-plum-600">
+                            {stampTargetCity
+                              ? "We'll automatically craft a unique city sticker on create — or peek now."
+                              : "Type your destination above and we'll craft a one-of-a-kind sticker just for that city."}
+                          </p>
+                        </div>
+                      </div>
+                      {stampTargetCity && (
+                        <button
+                          type="button"
+                          onClick={() => void handleGenerateCityStamp(false)}
+                          disabled={isGeneratingStamp}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-lavender px-3 py-1.5 text-[11px] font-semibold text-white shadow-soft-sm transition hover:bg-lavender-700 disabled:opacity-50"
+                        >
+                          <Wand2 className="h-3 w-3" />
+                          Craft Preview
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {stampError && (
+                    <p className="mt-2 text-[11px] font-medium text-rose-ink">
+                      {stampError}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </form>
@@ -1426,17 +1710,19 @@ export function ProjectFormModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isFindingHotel || hasExtractingPearls}
+            disabled={isFindingHotel || hasExtractingPearls || isGeneratingStamp}
             className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full bg-lavender px-5 py-2.5 text-xs font-semibold text-white shadow-soft-sm transition hover:bg-lavender-700 disabled:opacity-55 sm:min-h-0 sm:flex-none"
           >
-            {hasExtractingPearls ? (
+            {hasExtractingPearls || isGeneratingStamp ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Sparkles className="h-3.5 w-3.5" />
             )}
-            {mode === "create"
-              ? "Create Trip & Open Map"
-              : "Save Changes"}
+            {isGeneratingStamp
+              ? "Crafting City Stamp…"
+              : mode === "create"
+                ? "Create Trip & Open Map"
+                : "Save Changes"}
           </button>
         </div>
       </div>
