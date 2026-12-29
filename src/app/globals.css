@@ -194,6 +194,33 @@
     --perla-logo-c: #92aef8;
   }
 
+  /* User-selectable handwritten font themes (default: Over the Rainbow) */
+  :root,
+  [data-perla-font="over-the-rainbow"] {
+    --perla-font-handwritten: "Over the Rainbow", cursive;
+    --perla-hw-scale: 1;
+  }
+
+  [data-perla-font="reenie-beanie"] {
+    --perla-font-handwritten: "Reenie Beanie", cursive;
+    --perla-hw-scale: 1.32;
+  }
+
+  [data-perla-font="dawning-of-a-new-day"] {
+    --perla-font-handwritten: "Dawning of a New Day", cursive;
+    --perla-hw-scale: 1.3;
+  }
+
+  [data-perla-font="cedarville-cursive"] {
+    --perla-font-handwritten: "Cedarville Cursive", cursive;
+    --perla-hw-scale: 1.08;
+  }
+
+  [data-perla-font="homemade-apple"] {
+    --perla-font-handwritten: "Homemade Apple", cursive;
+    --perla-hw-scale: 0.85;
+  }
+
   html,
   body {
     background-color: #fdfbf7;
@@ -201,6 +228,12 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+}
+
+/* Keep thin ballpoint handwritten fonts crisp without browser faux-bold thickening */
+.font-handwritten {
+  font-weight: 400;
+  font-synthesis-weight: none;
 }
 
 /* Subtle Hobonichi-style dot-grid notebook paper (adapts to folder Color Theme) */

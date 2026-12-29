@@ -167,7 +167,7 @@ export function JournalSelect({
           <span
             className={`truncate ${
               handwrittenTrigger
-                ? "font-handwritten text-[17px] font-bold leading-none text-plum"
+                ? "font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[1.2] text-plum"
                 : selectedOption
                   ? "text-plum"
                   : "text-plum-400"

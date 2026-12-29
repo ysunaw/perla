@@ -544,7 +544,7 @@ export function PearlDetailView({
             className="relative mt-3 border-l-2 border-dashed pl-3"
             style={{ borderColor: `${palette.inkAccent}75` }}
           >
-            <p className="text-xs leading-relaxed text-plum-700">
+            <p className="font-typewriter text-[12px] leading-[1.64] text-plum-800/90">
               {pearl.summary}
             </p>
           </div>
@@ -632,7 +632,9 @@ export function PearlDetailView({
               className="h-3.5 w-3.5"
               style={{ color: palette.inkAccent }}
             />
-            <h3 className="text-xs font-bold text-plum">My Notes</h3>
+            <h3 className="font-handwritten text-[calc(18px*var(--perla-hw-scale))] leading-[1.2] text-plum">
+              My Field Notes
+            </h3>
           </div>
           <div className="flex items-center gap-1.5">
             {notesSaved ? (
@@ -641,7 +643,9 @@ export function PearlDetailView({
                 Saved
               </span>
             ) : (
-              <span className="text-[10px] text-plum-500">Auto-saves</span>
+              <span className="font-mono text-[10px] text-plum-500">
+                auto-saves
+              </span>
             )}
           </div>
         </div>
@@ -667,7 +671,7 @@ export function PearlDetailView({
           onChange={(e) => handleNotesChange(e.target.value)}
           onBlur={() => commitNotes(notesDraft)}
           placeholder={`Jot down notes for ${pearl.name} — what to order, booking code, opening hours, or why you saved it…`}
-          className="perla-paper-lined block w-full resize-y border-0 px-4 py-3 pl-10 text-xs leading-[28px] text-plum placeholder:text-plum-400 focus:outline-none"
+          className="perla-paper-lined block w-full resize-y border-0 px-4 py-3 pl-10 font-typewriter text-[12px] leading-[28px] text-plum placeholder:text-plum-400 focus:outline-none"
         />
       </section>
 
@@ -680,8 +684,8 @@ export function PearlDetailView({
               style={{ color: palette.inkAccent }}
             />
             <div>
-              <h3 className="text-xs font-bold text-plum">
-                Recommendations &amp; Insider Tips
+              <h3 className="font-handwritten text-[calc(18px*var(--perla-hw-scale))] leading-[1.2] text-plum">
+                Nearby Pairings &amp; Insider Tips
               </h3>
               <p className="text-[10.5px] text-plum-500">
                 Curated pairings &amp; local advice around {pearl.name}

@@ -15,6 +15,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Settings,
   Share2,
   Smartphone,
   Sparkles,
@@ -30,6 +31,7 @@ import { ExportTripModal } from "./ExportTripModal";
 import { LaunchIntroPage } from "./LaunchIntroPage";
 import { AuthModal } from "./AuthModal";
 import { GeminiConnectModal } from "./GeminiConnectModal";
+import { JournalSettingsModal } from "./JournalSettingsModal";
 import { InstallAppModal, usePwaInstall } from "./PwaInstallPrompt";
 import { useAuth } from "@/hooks/useAuth";
 import {
@@ -339,6 +341,7 @@ export function TravelFolderHub() {
   const [modalOpen, setModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [geminiModalOpen, setGeminiModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [geminiConnected, setGeminiConnected] = useState(false);
 
@@ -603,6 +606,17 @@ export function TravelFolderHub() {
 
             <button
               type="button"
+              onClick={() => setSettingsModalOpen(true)}
+              aria-label="Journal settings"
+              title="Journal settings — choose your handwriting pen style"
+              className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-lilac-200 bg-white text-xs font-semibold text-plum-700 shadow-soft-sm transition hover:border-lavender hover:bg-lilac-50 sm:h-auto sm:w-auto sm:px-3 sm:py-2"
+            >
+              <Settings className="h-4 w-4 text-lavender sm:h-3.5 sm:w-3.5" />
+              <span className="hidden lg:inline">Settings</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowIntro(true)}
               aria-label="Open guide"
               title="Open launch intro & project walkthrough"
@@ -755,12 +769,12 @@ export function TravelFolderHub() {
                 </>
               )}
             </div>
-            <h1 className="font-display text-[34px] font-normal leading-[1.12] tracking-tight text-plum sm:text-5xl">
+            <h1 className="font-display text-[34px] font-normal leading-[1.22] tracking-tight text-plum sm:text-5xl">
               Meet <span className="lowercase">perla</span>, your{" "}
-              <span className="perla-highlight-butter font-handwritten text-[38px] font-bold leading-none text-plum sm:text-[52px]">
+              <span className="perla-highlight-butter font-handwritten text-[calc(25px*var(--perla-hw-scale))] leading-[1.15] text-plum sm:text-[calc(34px*var(--perla-hw-scale))]">
                 travel planning
               </span>{" "}
-              <span className="perla-highlight-rose font-handwritten text-[38px] font-bold leading-none text-plum sm:text-[52px]">
+              <span className="perla-highlight-rose font-handwritten text-[calc(25px*var(--perla-hw-scale))] leading-[1.15] text-plum sm:text-[calc(34px*var(--perla-hw-scale))]">
                 journal.
               </span>
             </h1>
@@ -802,7 +816,7 @@ export function TravelFolderHub() {
                 <NotebookPen className="h-2.5 w-2.5" />
                 Desk Memo
               </span>
-              <span className="font-handwritten text-[14px] text-plum-600/80">
+              <span className="font-handwritten text-[calc(12.5px*var(--perla-hw-scale))] text-plum-600/80">
                 scribble ~
               </span>
             </div>
@@ -812,7 +826,7 @@ export function TravelFolderHub() {
               rows={3}
               aria-label="Personal handwritten travel desk memo"
               placeholder="jot down a packing reminder or dream city..."
-              className="perla-scroll h-[72px] w-full resize-none overflow-y-auto bg-transparent font-handwritten text-[18.5px] font-semibold leading-[22px] text-plum placeholder:text-plum-400 focus:outline-none"
+              className="perla-scroll h-[72px] w-full resize-none overflow-y-auto bg-transparent font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[22px] text-plum placeholder:text-plum-400 focus:outline-none"
             />
           </div>
 
@@ -853,7 +867,7 @@ export function TravelFolderHub() {
         {/* Editorial Journal Index Divider */}
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3 px-1">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="font-handwritten text-[34px] font-bold leading-none text-plum">
+            <h2 className="font-handwritten text-[calc(26px*var(--perla-hw-scale))] leading-[1.15] text-plum">
               <span className="perla-highlight-butter">Trip Folders</span>
             </h2>
             <span className="font-mono text-[11px] text-plum-600/85">
@@ -878,7 +892,7 @@ export function TravelFolderHub() {
               Clear filter &ldquo;{query.trim()}&rdquo;
             </button>
           ) : (
-            <p className="font-handwritten text-[19px] font-medium text-plum-600">
+            <p className="font-handwritten text-[calc(14.5px*var(--perla-hw-scale))] leading-[1.3] text-plum-600">
               open any folder to flip through its map &amp; field notes ~
             </p>
           )}
@@ -887,7 +901,7 @@ export function TravelFolderHub() {
         {/* Empty search state */}
         {query.trim() && filteredProjects.length === 0 && (
           <div className="mb-7 rounded-2xl border-[1.5px] border-dashed border-plum/35 bg-paper-cream px-6 py-8 text-center">
-            <p className="font-handwritten text-3xl font-semibold text-plum">
+            <p className="font-handwritten text-[calc(23px*var(--perla-hw-scale))] leading-[1.2] text-plum">
               No trip folders match &ldquo;{query.trim()}&rdquo;
             </p>
             <p className="mt-1 font-typewriter text-xs text-plum-600">
@@ -932,7 +946,7 @@ export function TravelFolderHub() {
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <span className="shrink-0 text-plum-600/45">·</span>
-                    <span className="max-w-[155px] truncate pr-1 font-handwritten text-[18px] font-semibold leading-tight text-plum sm:max-w-[195px]">
+                    <span className="max-w-[155px] truncate pr-1 font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[1.2] text-plum sm:max-w-[195px]">
                       {project.destination}
                     </span>
                   </div>
@@ -990,7 +1004,7 @@ export function TravelFolderHub() {
                       className={`relative flex items-start justify-between gap-3 border-b-[1.5px] border-plum/20 px-4 pb-4 pt-4 text-plum sm:px-5 ${palette.coverBg} ${palette.patternClass}`}
                     >
                       <div className="min-w-0 flex-1">
-                        <h3 className="truncate pr-1 font-handwritten text-[27px] font-bold leading-[1.08] tracking-[0.01em] text-plum sm:text-[29px]">
+                        <h3 className="truncate pr-1 font-handwritten text-[calc(21px*var(--perla-hw-scale))] leading-[1.2] tracking-[0.01em] text-plum sm:text-[calc(23px*var(--perla-hw-scale))]">
                           {project.name}
                         </h3>
 
@@ -1010,7 +1024,7 @@ export function TravelFolderHub() {
                               >
                                 /
                               </span>
-                              <span className="shrink-0 font-handwritten text-[16px] font-semibold leading-none text-plum-800">
+                              <span className="shrink-0 font-handwritten text-[calc(13.5px*var(--perla-hw-scale))] leading-none text-plum-800">
                                 {daysCount} {daysCount === 1 ? "day" : "days"}
                               </span>
                             </>
@@ -1063,7 +1077,7 @@ export function TravelFolderHub() {
                               <NotebookPen className="h-3 w-3 text-plum-600/75" />
                               Journal Note
                             </span>
-                            <span className="font-handwritten text-[15px] font-semibold leading-none text-plum-600/80">
+                            <span className="font-handwritten text-[calc(13px*var(--perla-hw-scale))] leading-none text-plum-600/80">
                               no. {String(idx + 1).padStart(2, "0")}
                             </span>
                           </div>
@@ -1150,7 +1164,7 @@ export function TravelFolderHub() {
                           )}
                         </div>
 
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded px-1 font-handwritten text-[20px] font-semibold leading-none text-plum-700 transition-colors group-hover:bg-[#FFF09E]/80 group-hover:text-plum">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-handwritten text-[calc(15.5px*var(--perla-hw-scale))] leading-none text-plum-700 transition-colors group-hover:bg-[#FFF09E]/80 group-hover:text-plum">
                           open journal
                           <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </span>
@@ -1169,7 +1183,7 @@ export function TravelFolderHub() {
             className="group flex flex-col text-left"
           >
             <div className="flex items-end px-0">
-              <span className="relative z-20 -mb-[1.5px] inline-flex items-center gap-1 rounded-t-xl border-[1.5px] border-b-0 border-dashed border-plum/45 bg-paper-cream px-3.5 pb-1 pt-1 font-handwritten text-[18px] font-semibold leading-tight text-plum-600 transition-colors group-hover:border-plum/80 group-hover:bg-lilac-50 group-hover:text-plum">
+              <span className="relative z-20 -mb-[1.5px] inline-flex items-center gap-1 rounded-t-xl border-[1.5px] border-b-0 border-dashed border-plum/45 bg-paper-cream px-3.5 pb-1 pt-1 font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[1.2] text-plum-600 transition-colors group-hover:border-plum/80 group-hover:bg-lilac-50 group-hover:text-plum">
                 <Plus className="h-3.5 w-3.5" />
                 new folder
               </span>
@@ -1194,7 +1208,7 @@ export function TravelFolderHub() {
                   />
                 </span>
                 <div className="relative">
-                  <p className="font-handwritten text-[30px] font-bold leading-tight text-plum">
+                  <p className="font-handwritten text-[calc(23px*var(--perla-hw-scale))] leading-[1.2] text-plum">
                     <span className="perla-highlight-lilac">
                       Start a New Trip
                     </span>
@@ -1212,7 +1226,7 @@ export function TravelFolderHub() {
         {/* Quiet Stationery Colophon Footer with Tiny Cut-Out Paper Plane */}
         <footer className="mt-12 flex items-center justify-center gap-2.5 border-t border-dashed border-plum/20 pt-6 text-center">
           <CutoutPaperPlaneSticker size={22} className="-rotate-12" />
-          <p className="font-handwritten text-[20px] font-medium text-plum-600">
+          <p className="font-handwritten text-[calc(15.5px*var(--perla-hw-scale))] leading-[1.35] text-plum-600">
             every saved cafe, back-alley bookshop, and happy detour — kept in
             one travel journal
           </p>
@@ -1278,6 +1292,11 @@ export function TravelFolderHub() {
         open={geminiModalOpen}
         onClose={() => setGeminiModalOpen(false)}
         onStatusChange={setGeminiConnected}
+      />
+
+      <JournalSettingsModal
+        open={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
       />
 
       <InstallAppModal

@@ -2,9 +2,12 @@ import type { Metadata, Viewport } from "next";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AuthProvider } from "@/hooks/useAuth";
+import { HandwrittenFontProvider } from "@/hooks/useHandwrittenFont";
 import { PwaRegistrar } from "@/components/PwaInstallPrompt";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
+const HANDWRITTEN_FONT_INIT_SCRIPT = `(function(){try{var k="perla:v2:handwritten-font";var v=localStorage.getItem(k);var ok={"over-the-rainbow":1,"reenie-beanie":1,"dawning-of-a-new-day":1,"cedarville-cursive":1,"homemade-apple":1};document.documentElement.dataset.perlaFont=(v&&ok[v])?v:"over-the-rainbow";}catch(e){document.documentElement.dataset.perlaFont="over-the-rainbow";}})();`;
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -48,8 +51,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-perla-font="over-the-rainbow"
+      suppressHydrationWarning
+    >
       <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: HANDWRITTEN_FONT_INIT_SCRIPT }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -57,13 +67,15 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cedarville+Cursive&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@400;500&family=Dawning+of+a+New+Day&family=Homemade+Apple&family=Instrument+Serif:ital@0;1&family=Over+the+Rainbow&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Reenie+Beanie&display=swap"
           rel="stylesheet"
         />
       </head>
       <body className="font-sans bg-paper text-plum antialiased selection:bg-lilac-200 selection:text-plum">
         <PwaRegistrar />
-        <AuthProvider>{children}</AuthProvider>
+        <HandwrittenFontProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </HandwrittenFontProvider>
       </body>
     </html>
   );

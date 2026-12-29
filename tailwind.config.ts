@@ -65,7 +65,10 @@ const config: Config = {
         sans: ["'Plus Jakarta Sans'", "system-ui", "sans-serif"],
         mono: ["'DM Mono'", "ui-monospace", "monospace"],
         typewriter: ["'Courier Prime'", "'DM Mono'", "ui-monospace", "monospace"],
-        handwritten: ["'Caveat'", "cursive"],
+        handwritten: [
+          "var(--perla-font-handwritten, 'Over the Rainbow')",
+          "cursive",
+        ],
       },
       backgroundImage: {
         "pearl-mist": "var(--perla-mist)",

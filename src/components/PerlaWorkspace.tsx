@@ -18,6 +18,7 @@ import {
   MapPin,
   NotebookPen,
   Route,
+  Settings,
   Share2,
   Sparkles,
   User,
@@ -38,6 +39,7 @@ import { HoveringTravelAgent } from "./HoveringTravelAgent";
 import { DateRangePicker } from "./DateRangePicker";
 import { AuthModal } from "./AuthModal";
 import { GeminiConnectModal } from "./GeminiConnectModal";
+import { JournalSettingsModal } from "./JournalSettingsModal";
 import { useAuth } from "@/hooks/useAuth";
 import { buildSinglePinGoogleMapsUrl } from "@/lib/exportTrip";
 import { reanchorItineraryWithHotel } from "@/lib/itineraryEditor";
@@ -127,6 +129,7 @@ export function PerlaWorkspace({
     useState<TripTransferTab>("share");
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [geminiModalOpen, setGeminiModalOpen] = useState(false);
+  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -652,6 +655,16 @@ export function PerlaWorkspace({
                 </>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setSettingsModalOpen(true)}
+              aria-label="Journal settings"
+              title="Journal settings — choose your handwriting pen style"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-plum/30 bg-paper-cream text-plum-700 shadow-[2px_2px_0_0_rgba(38,22,62,0.06)] transition hover:border-plum hover:bg-white hover:text-plum sm:h-auto sm:w-auto sm:p-1.5"
+            >
+              <Settings className="h-3.5 w-3.5 text-lavender sm:h-3 sm:w-3" />
+            </button>
           </div>
         </div>
 
@@ -701,7 +714,7 @@ export function PerlaWorkspace({
             <div className="min-w-0 flex-1">
               {/* Row 1: Full-width Folder Title + Destination Stamp */}
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h1 className="font-display text-[25px] font-normal leading-tight tracking-tight text-plum sm:text-[28px]">
+                <h1 className="font-handwritten text-[calc(22px*var(--perla-hw-scale))] leading-[1.2] tracking-[0.01em] text-plum sm:text-[calc(24px*var(--perla-hw-scale))]">
                   {activeProject.name}
                 </h1>
                 <span className="perla-ink-stamp border-plum/45 bg-paper-cream/85 text-plum">
@@ -723,7 +736,7 @@ export function PerlaWorkspace({
                   title="Click to edit travel dates or switch to flexible days"
                   className="group/date inline-flex max-w-full items-baseline gap-1.5 rounded px-0.5 text-left transition hover:bg-[#FFF09E]/65 focus:outline-none focus-visible:ring-2 focus-visible:ring-plum/40"
                 >
-                  <span className="font-handwritten text-[19px] font-semibold leading-none tracking-[0.01em] text-plum-900 underline decoration-plum/30 decoration-dotted underline-offset-[4px] group-hover/date:decoration-plum sm:text-[21px]">
+                  <span className="font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[1.2] tracking-[0.01em] text-plum-900 underline decoration-plum/30 decoration-dotted underline-offset-[5px] group-hover/date:decoration-plum sm:text-[calc(14.5px*var(--perla-hw-scale))]">
                     {formatDateRange(
                       activeProject.startDate,
                       activeProject.endDate,
@@ -733,7 +746,7 @@ export function PerlaWorkspace({
                     )}
                   </span>
                   {activeProject.dateMode !== "flexible" && (
-                    <span className="shrink-0 font-handwritten text-[16px] font-medium leading-none text-plum-700/90">
+                    <span className="shrink-0 font-handwritten text-[calc(12.5px*var(--perla-hw-scale))] leading-none text-plum-700/90">
                       /{" "}
                       {computeTripDays(
                         activeProject.startDate,
@@ -1373,6 +1386,11 @@ export function PerlaWorkspace({
             showToast("Connected live to Google Gemini (gemini-4-hydrogen)");
           }
         }}
+      />
+
+      <JournalSettingsModal
+        open={settingsModalOpen}
+        onClose={() => setSettingsModalOpen(false)}
       />
     </div>
   );

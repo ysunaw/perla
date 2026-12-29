@@ -382,10 +382,12 @@ export function PearlsTab({
               className="h-3.5 w-3.5 shrink-0"
               style={{ color: palette.inkAccent }}
             />
-            <span className="perla-highlight-theme">Add a Spot</span>
+            <span className="perla-highlight-theme font-handwritten text-[calc(19px*var(--perla-hw-scale))] leading-[1.2] text-plum">
+              Add a Spot
+            </span>
           </label>
-          <span className="text-[11px] text-plum-400">
-            Maps link, caption, or note
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-plum-400">
+            Maps link · IG · note
           </span>
         </div>
 
@@ -396,12 +398,14 @@ export function PearlsTab({
           value={rawInput}
           onChange={(e) => setRawInput(e.target.value)}
           placeholder={`Paste a Google Maps link, IG/TikTok caption, or field note for ${projectBrief.destination}…`}
-          className="relative w-full resize-none rounded-xl border-[1.5px] border-plum/30 bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-plum placeholder:text-plum-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition focus:border-plum focus:bg-white focus:outline-none"
+          className="relative w-full resize-none rounded-xl border-[1.5px] border-plum/30 bg-paper px-3.5 py-2.5 font-typewriter text-[12px] leading-[1.6] text-plum placeholder:text-plum-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] transition focus:border-plum focus:bg-white focus:outline-none"
         />
 
         {/* Dynamic & Realistic Try Recommendations */}
         <div className="relative mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-plum-600">Try:</span>
+          <span className="font-handwritten text-[calc(15px*var(--perla-hw-scale))] leading-none text-plum-600">
+            Try:
+          </span>
           {quickSamples.map((sample) => (
             <button
               key={sample.label}
@@ -467,8 +471,8 @@ export function PearlsTab({
 
       {/* Editorial Journal Collection Divider */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-lg font-medium text-plum">
+        <div className="flex items-baseline gap-2">
+          <h2 className="font-handwritten text-[calc(23px*var(--perla-hw-scale))] leading-[1.15] text-plum">
             <span className="perla-highlight-butter">Your Pearls</span>
           </h2>
           <span className="font-mono text-[11px] text-plum-600/90">
@@ -518,7 +522,7 @@ export function PearlsTab({
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             placeholder="Filter by neighborhood, vibe, or name…"
-            className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper-cream py-2 pl-9 pr-8 text-xs text-plum placeholder:text-plum-400 shadow-[2px_2px_0_0_rgba(38,22,62,0.06)] transition focus:border-plum focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border-[1.5px] border-plum/30 bg-paper-cream py-2 pl-9 pr-8 font-typewriter text-[12px] text-plum placeholder:text-plum-400 shadow-[2px_2px_0_0_rgba(38,22,62,0.06)] transition focus:border-plum focus:bg-white focus:outline-none"
           />
           {filterQuery && (
             <button
@@ -536,12 +540,12 @@ export function PearlsTab({
       {/* Pearl Cards — Flat 2D Cotton-Paper Index Sheets */}
       {filteredPearls.length === 0 ? (
         <div className="perla-folder-page rounded-2xl border-[1.5px] border-dashed border-plum/40 px-6 py-7 text-center">
-          <p className="font-display text-lg font-normal text-plum">
+          <p className="font-handwritten text-[calc(21px*var(--perla-hw-scale))] leading-[1.2] text-plum">
             {pearls.length === 0
               ? "Ready for your first spot"
               : "No matching pearls found."}
           </p>
-          <p className="mt-1.5 text-xs leading-relaxed text-plum-600">
+          <p className="mt-1.5 font-typewriter text-xs leading-relaxed text-plum-600">
             {pearls.length === 0
               ? `Paste a Google Maps link, IG/TikTok caption, or tap a Try suggestion above to start mapping ${projectBrief.destination}.`
               : "Try clearing your search filter."}
@@ -857,7 +861,7 @@ export function PearlsTab({
                   className="relative mt-2.5 border-l-2 border-dashed pl-3"
                   style={{ borderColor: `${palette.inkAccent}75` }}
                 >
-                  <p className="line-clamp-2 text-xs leading-relaxed text-plum-700/90">
+                  <p className="line-clamp-2 font-typewriter text-[12px] leading-[1.62] tracking-[-0.01em] text-plum-800/90">
                     {pearl.summary}
                   </p>
                 </div>
@@ -939,9 +943,9 @@ export function PearlsTab({
                     )}
                   </div>
 
-                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 text-[10.5px] font-semibold text-lavender-700 transition-colors group-hover:bg-[#FFF09E]/80 group-hover:text-plum">
-                    Details &amp; notes
-                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-handwritten text-[calc(14.5px*var(--perla-hw-scale))] leading-none text-plum-700 transition-colors group-hover:bg-[#FFF09E]/80 group-hover:text-plum">
+                    open notes
+                    <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
               </div>
