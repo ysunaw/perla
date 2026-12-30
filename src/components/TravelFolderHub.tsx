@@ -946,7 +946,7 @@ export function TravelFolderHub() {
                       {String(idx + 1).padStart(2, "0")}
                     </span>
                     <span className="shrink-0 text-plum-600/45">·</span>
-                    <span className="max-w-[155px] truncate pr-1 font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[1.2] text-plum sm:max-w-[195px]">
+                    <span className="max-w-[155px] truncate pr-1 font-typewriter text-[12px] leading-tight tracking-[-0.01em] text-plum sm:max-w-[195px]">
                       {project.destination}
                     </span>
                   </div>
@@ -999,7 +999,7 @@ export function TravelFolderHub() {
                     href={`/travel?id=${project.id}`}
                     className="relative z-10 flex flex-1 flex-col overflow-hidden rounded-2xl rounded-tl-none border-[1.5px] border-plum/75 bg-paper-cream transition-transform duration-200 ease-out group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:border-plum"
                   >
-                    {/* Flat Matte Cardstock Cover Header with Subtle Print Pattern, Handwritten Title & Taped Stamp */}
+                    {/* Flat Matte Cardstock Cover Header with Subtle Print Pattern, Handwritten Folder Name & Taped Stamp */}
                     <div
                       className={`relative flex items-start justify-between gap-3 border-b-[1.5px] border-plum/20 px-4 pb-4 pt-4 text-plum sm:px-5 ${palette.coverBg} ${palette.patternClass}`}
                     >
@@ -1013,8 +1013,8 @@ export function TravelFolderHub() {
                           delayMs={idx * 70}
                         />
 
-                        {/* Integrated Folder Dateline — ink-printed directly on flat cardstock */}
-                        <div className="mt-2 flex items-baseline gap-2 font-mono text-[11px] font-medium leading-none tracking-[0.01em] text-plum-800/90">
+                        {/* Integrated Folder Dateline — typewriter ink matching folder content */}
+                        <div className="mt-2 flex items-baseline gap-2 font-typewriter text-[11.5px] leading-none tracking-[-0.01em] text-plum-800/90">
                           <span className="truncate">{formattedDates}</span>
                           {project.dateMode !== "flexible" && (
                             <>
@@ -1024,7 +1024,7 @@ export function TravelFolderHub() {
                               >
                                 /
                               </span>
-                              <span className="shrink-0 font-handwritten text-[calc(13.5px*var(--perla-hw-scale))] leading-none text-plum-800">
+                              <span className="shrink-0 text-plum-800">
                                 {daysCount} {daysCount === 1 ? "day" : "days"}
                               </span>
                             </>
@@ -1077,7 +1077,7 @@ export function TravelFolderHub() {
                               <NotebookPen className="h-3 w-3 text-plum-600/75" />
                               Journal Note
                             </span>
-                            <span className="font-handwritten text-[calc(13px*var(--perla-hw-scale))] leading-none text-plum-600/80">
+                            <span className="font-typewriter text-[11px] leading-none text-plum-600/80">
                               no. {String(idx + 1).padStart(2, "0")}
                             </span>
                           </div>
@@ -1183,7 +1183,7 @@ export function TravelFolderHub() {
             className="group flex flex-col text-left"
           >
             <div className="flex items-end px-0">
-              <span className="relative z-20 -mb-[1.5px] inline-flex items-center gap-1 rounded-t-xl border-[1.5px] border-b-0 border-dashed border-plum/45 bg-paper-cream px-3.5 pb-1 pt-1 font-handwritten text-[calc(14px*var(--perla-hw-scale))] leading-[1.2] text-plum-600 transition-colors group-hover:border-plum/80 group-hover:bg-lilac-50 group-hover:text-plum">
+              <span className="relative z-20 -mb-[1.5px] inline-flex items-center gap-1 rounded-t-xl border-[1.5px] border-b-0 border-dashed border-plum/45 bg-paper-cream px-3.5 pb-1 pt-1 font-typewriter text-[12px] leading-tight tracking-[-0.01em] text-plum-600 transition-colors group-hover:border-plum/80 group-hover:bg-lilac-50 group-hover:text-plum">
                 <Plus className="h-3.5 w-3.5" />
                 new folder
               </span>
